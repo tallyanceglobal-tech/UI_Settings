@@ -45,9 +45,9 @@ export default function App() {
     <div className="app-shell">
       <header className="topbar">
         <div className="brand">
-          <span className="brand-mark">Q</span>
+          <span className="brand-mark">K</span>
           <div>
-            <strong>QBILL</strong>
+            <strong>KHAJA</strong>
             <small>UI Settings</small>
           </div>
         </div>
