@@ -14,7 +14,8 @@ ENV VITE_API_BASE=/api/external/v1/ui-config \
     VITE_API_PROXY_TARGET=http://ms-settings:7070 \
     VITE_DEV_SERVER_PORT=5173
 
-RUN npm run build
+# The app is served at https://tallyanceglobal.com/loginpage/
+RUN npm run build -- --base=/loginpage/
 
 # Stage 2: serve the built files with nginx
 FROM nginx:1.27-alpine
