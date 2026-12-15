@@ -26,7 +26,7 @@ export function buildLovUrl(
   if (url.searchParams.has('search')) {
     url.searchParams.set('search', String(search ?? '').trim())
   }
-  return url.pathname + url.search
+  return url.toString()
 }
 
 export function resolvePageSize(lovApi, fallback = DEFAULT_PAGE_SIZE) {
