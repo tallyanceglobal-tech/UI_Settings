@@ -1,10 +1,13 @@
 const DEFAULT_PAGE_SIZE = 20
 
+// lov_api paths in ui_config are relative ("/api/..."): send them to the same server as VITE_API_BASE.
+const API_ORIGIN = new URL(import.meta.env.VITE_API_BASE, window.location.origin).origin
+
 function toAbsoluteUrl(lovApi) {
   if (!lovApi) throw new Error('lovApi is required')
   if (lovApi.startsWith('http')) return lovApi
   const path = lovApi.startsWith('/') ? lovApi : `/${lovApi}`
-  return new URL(path, window.location.origin).toString()
+  return new URL(path, API_ORIGIN).toString()
 }
 
 /**
