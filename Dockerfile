@@ -11,7 +11,7 @@ COPY . .
 # vite.config.js also requires the dev-server values, so they are set here too.
 ENV VITE_API_BASE=/api/external/v1/ui-config \
     VITE_API_PROXY_PATH=/api \
-    VITE_API_PROXY_TARGET=http://ms-settings:8081 \
+    VITE_API_PROXY_TARGET=http://ms-settings:7070 \
     VITE_DEV_SERVER_PORT=5173
 
 RUN npm run build
