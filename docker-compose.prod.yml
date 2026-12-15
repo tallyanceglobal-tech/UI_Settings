@@ -1,0 +1,16 @@
+# Production: run on the VPS with
+#   docker compose -f docker-compose.prod.yml up -d --build
+name: ui-settings
+
+services:
+  ui-settings:
+    build: .
+    image: ui-settings:latest
+    container_name: ui-settings
+    restart: unless-stopped
+    networks:
+      - tallyance
+
+networks:
+  tallyance:
+    external: true
