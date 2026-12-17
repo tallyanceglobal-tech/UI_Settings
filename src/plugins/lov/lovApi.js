@@ -1,3 +1,5 @@
+import { apiFetch } from '../../api.js'
+
 const DEFAULT_PAGE_SIZE = 20
 
 // lov_api paths in ui_config are relative ("/api/..."): send them to the same server as VITE_API_BASE.
@@ -69,7 +71,7 @@ export async function fetchLovPage(
   } = {},
 ) {
   const requestUrl = buildLovUrl(lovApi, { page, size, search })
-  const res = await fetch(requestUrl)
+  const res = await apiFetch(requestUrl)
   if (!res.ok) {
     const body = await res.json().catch(() => ({}))
     throw new Error(body.message || `LOV request failed (${res.status})`)

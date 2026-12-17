@@ -1,0 +1,147 @@
+function Svg({ children, className = '' }) {
+  return (
+    <svg
+      className={`nav-icon${className ? ` ${className}` : ''}`}
+      viewBox="0 0 24 24"
+      width="18"
+      height="18"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.8"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
+      {children}
+    </svg>
+  )
+}
+
+export function IconHome(props) {
+  return (
+    <Svg {...props}>
+      <path d="M4 10.5 12 4l8 6.5V20a1 1 0 0 1-1 1h-5v-6H10v6H5a1 1 0 0 1-1-1v-9.5z" />
+    </Svg>
+  )
+}
+
+export function IconGrid(props) {
+  return (
+    <Svg {...props}>
+      <rect x="4" y="4" width="6.5" height="6.5" rx="1.2" />
+      <rect x="13.5" y="4" width="6.5" height="6.5" rx="1.2" />
+      <rect x="4" y="13.5" width="6.5" height="6.5" rx="1.2" />
+      <rect x="13.5" y="13.5" width="6.5" height="6.5" rx="1.2" />
+    </Svg>
+  )
+}
+
+export function IconUsers(props) {
+  return (
+    <Svg {...props}>
+      <path d="M16 20v-1.2A3.8 3.8 0 0 0 12.2 15H7.8A3.8 3.8 0 0 0 4 18.8V20" />
+      <circle cx="10" cy="8.5" r="3" />
+      <path d="M20 20v-1.1A3.2 3.2 0 0 0 17.4 16" />
+      <path d="M15.5 5.6a3 3 0 0 1 0 5.8" />
+    </Svg>
+  )
+}
+
+export function IconDoc(props) {
+  return (
+    <Svg {...props}>
+      <path d="M8 3.5h6.5L19 8v12.5a1 1 0 0 1-1 1H8a1 1 0 0 1-1-1V4.5a1 1 0 0 1 1-1z" />
+      <path d="M14.5 3.5V8H19" />
+      <path d="M9.5 12h5" />
+      <path d="M9.5 15.5h5" />
+    </Svg>
+  )
+}
+
+export function IconChart(props) {
+  return (
+    <Svg {...props}>
+      <path d="M4 19h16" />
+      <path d="M7 16V10" />
+      <path d="M12 16V6" />
+      <path d="M17 16v-4" />
+    </Svg>
+  )
+}
+
+export function IconBuilding(props) {
+  return (
+    <Svg {...props}>
+      <path d="M5 20V6.5A1.5 1.5 0 0 1 6.5 5h7A1.5 1.5 0 0 1 15 6.5V20" />
+      <path d="M15 10h2.5A1.5 1.5 0 0 1 19 11.5V20" />
+      <path d="M8 8.5h3" />
+      <path d="M8 12h3" />
+      <path d="M8 15.5h3" />
+      <path d="M9.5 20v-2.5" />
+    </Svg>
+  )
+}
+
+export function IconBox(props) {
+  return (
+    <Svg {...props}>
+      <path d="M12 3.5 20 8v8l-8 4.5L4 16V8l8-4.5z" />
+      <path d="M12 12.5 20 8" />
+      <path d="M12 12.5 4 8" />
+      <path d="M12 12.5V21" />
+    </Svg>
+  )
+}
+
+export function IconSettings(props) {
+  return (
+    <Svg {...props}>
+      <circle cx="12" cy="12" r="3" />
+      <path d="M12 3.5v2.2M12 18.3v2.2M4.9 6.4l1.6 1.5M17.5 16.1l1.6 1.5M3.5 12h2.2M18.3 12h2.2M4.9 17.6l1.6-1.5M17.5 7.9l1.6-1.5" />
+    </Svg>
+  )
+}
+
+export function IconWallet(props) {
+  return (
+    <Svg {...props}>
+      <path d="M4 8.5h16v10a1.5 1.5 0 0 1-1.5 1.5h-13A1.5 1.5 0 0 1 4 18.5v-10z" />
+      <path d="M4 8.5 6.2 5.8A1.5 1.5 0 0 1 7.4 5.3h9.2a1.5 1.5 0 0 1 1.2.5L20 8.5" />
+      <circle cx="16.5" cy="13.5" r="1" />
+    </Svg>
+  )
+}
+
+export function IconShip(props) {
+  return (
+    <Svg {...props}>
+      <path d="M3.5 15.5c1.4 1.8 3.5 2.8 5.8 2.8s4.1-1 5.5-2.6c1.3 1.6 3.3 2.6 5.5 2.6.4 0 .8 0 1.2-.1" />
+      <path d="M5 15.2 12 5.5l7 9.7" />
+      <path d="M9.2 15.2V10" />
+      <path d="M12 15.2V8.5" />
+      <path d="M14.8 15.2V10" />
+    </Svg>
+  )
+}
+
+const MODULE_ICONS = [
+  IconGrid,
+  IconDoc,
+  IconUsers,
+  IconChart,
+  IconBuilding,
+  IconBox,
+  IconSettings,
+  IconWallet,
+  IconShip,
+]
+
+/** Pick a stable icon for a module from its name/id. */
+export function moduleIcon(seed) {
+  const text = String(seed || '')
+  let hash = 0
+  for (let i = 0; i < text.length; i += 1) {
+    hash = (hash * 31 + text.charCodeAt(i)) >>> 0
+  }
+  return MODULE_ICONS[hash % MODULE_ICONS.length]
+}

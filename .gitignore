@@ -11,8 +11,12 @@ node_modules
 dist
 dist-ssr
 *.local
+
+# Local Vite / env overrides (secrets & machine URLs) — keep working copies, never commit
 .env
 .env.*
+!.env.example
+
 README.md
 **/README.md
 .oxlintrc.json

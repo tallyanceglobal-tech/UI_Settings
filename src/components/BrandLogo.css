@@ -1,0 +1,32 @@
+.brand-logo {
+  display: block;
+  object-fit: contain;
+  user-select: none;
+}
+
+.brand-logo-full {
+  height: 2.35rem;
+  width: auto;
+  max-width: 11.5rem;
+}
+
+.brand-logo-mark {
+  width: 2.35rem;
+  height: 2.35rem;
+  object-fit: cover;
+  object-position: left center;
+  border-radius: 0.55rem;
+  background: #fff;
+}
+
+.brand-logo-hero {
+  height: 2.85rem;
+  width: auto;
+  max-width: 15rem;
+}
+
+.brand-logo-login {
+  height: 3rem;
+  width: auto;
+  max-width: 15rem;
+}

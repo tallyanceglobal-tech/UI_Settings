@@ -1,11 +1,16 @@
 import { LovSelect } from '../plugins/lov/index.js'
 
-function inputTypeFor(fieldType) {
-  switch ((fieldType || '').toUpperCase()) {
+function inputTypeFor(fieldType, javaName) {
+  const type = (fieldType || '').toUpperCase()
+  const name = String(javaName || '').toLowerCase()
+  if (type === 'PASSWORD' || name.includes('password')) return 'password'
+  switch (type) {
     case 'NUMERIC_TEXT_BOX':
       return 'number'
     case 'DATE':
       return 'date'
+    case 'EMAIL':
+      return 'email'
     default:
       return 'text'
   }
@@ -23,7 +28,7 @@ export default function DynamicField({ field, value, onChange }) {
 
   const required = field.required === 'Y' || field.isMandatory === 'Y'
   const id = `field-${field.configDetailsId || field.javaName}`
-  const label = field.prompt || field.javaName || field.dbName
+  const label = field.prompt || 'Field'
   const type = (field.fieldType || '').toUpperCase()
 
   return (
@@ -70,7 +75,12 @@ export default function DynamicField({ field, value, onChange }) {
           required={required}
           className="field-control"
           placeholder={label}
-          type={inputTypeFor(type)}
+          type={inputTypeFor(type, field.javaName)}
+          autoComplete={
+            inputTypeFor(type, field.javaName) === 'password'
+              ? 'current-password'
+              : undefined
+          }
         />
       )}
     </label>
