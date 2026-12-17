@@ -12,7 +12,9 @@ COPY . .
 ENV VITE_API_BASE=https://api.tallyanceglobal.com/api/external/v1/ui-config \
     VITE_API_PROXY_PATH=/api \
     VITE_API_PROXY_TARGET=http://ms-settings:7070 \
-    VITE_DEV_SERVER_PORT=5173
+    VITE_DEV_SERVER_PORT=5173 \
+    VITE_LOGIN_ENTITY_NAME=USER_LOGIN \
+    VITE_LOGIN_API=https://api.tallyanceglobal.com/api/external/v1/auth/login
 
 # The app is served at https://tallyanceglobal.com/loginpage/
 RUN npm run build -- --base=/loginpage/
