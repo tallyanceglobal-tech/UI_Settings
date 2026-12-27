@@ -258,6 +258,20 @@
   color: rgba(238, 243, 250, 0.72);
 }
 
+.nav-item-group,
+.nav-item-child {
+  padding-left: 1.15rem;
+}
+
+.nav-item-child {
+  padding-left: 1.7rem;
+}
+
+.nav-group {
+  display: grid;
+  gap: 0.1rem;
+}
+
 .nav-empty {
   margin: 0.75rem 0.35rem;
   color: var(--side-muted);

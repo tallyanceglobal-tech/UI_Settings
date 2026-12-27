@@ -1,22 +1,30 @@
 import BrandLogo from '../components/BrandLogo.jsx'
-import { IconHome, moduleIcon } from '../components/NavIcons.jsx'
+import { moduleIcon } from '../components/NavIcons.jsx'
 import { navigateHash } from '../hooks/useHashRoute.js'
-import { moduleLabel } from '../utils/moduleLabel.js'
+import { menuTypeLabel, tenantLabel } from '../utils/displayNames.js'
 import './Sidebar.css'
 
+function menuIcon(item) {
+  return moduleIcon(`${item?.uiIcon || ''} ${item?.uiName || ''}`)
+}
+
 export default function Sidebar({
-  entities,
+  catalog,
+  tenant,
   route,
   query,
   onQueryChange,
   collapsed,
   onToggle,
 }) {
-  const filtered = entities.filter((e) => {
+  const menus = Array.isArray(catalog?.menus) ? catalog.menus : []
+  const tenantName = tenantLabel(tenant)
+  const sectionLabel = menuTypeLabel(catalog)
+
+  const filteredMenus = menus.filter((item) => {
     const q = query.trim().toLowerCase()
     if (!q) return true
-    const label = moduleLabel(e).toLowerCase()
-    return label.includes(q)
+    return String(item.uiName || '').toLowerCase().includes(q)
   })
 
   return (
@@ -28,7 +36,7 @@ export default function Sidebar({
           ) : (
             <span className="sidebar-brand-stack">
               <BrandLogo variant="full" />
-              <small>Workspace</small>
+              {tenantName ? <small>{tenantName}</small> : null}
             </span>
           )}
         </button>
@@ -44,33 +52,16 @@ export default function Sidebar({
       </div>
 
       <nav className="sidebar-nav" aria-label="Main">
-        <button
-          type="button"
-          className={`nav-item${route.view === 'home' ? ' active' : ''}`}
-          onClick={() => navigateHash('/home')}
-          title="Home"
-        >
-          <span className="nav-icon-wrap" aria-hidden="true">
-            <IconHome />
-          </span>
-          {!collapsed ? (
-            <span className="nav-item-copy">
-              <span className="nav-item-title">Home</span>
-              <span className="nav-item-sub">Overview</span>
-            </span>
-          ) : null}
-        </button>
-
         {!collapsed ? (
           <div className="nav-section">
-            <p className="nav-section-label">Modules</p>
+            {sectionLabel ? <p className="nav-section-label">{sectionLabel}</p> : null}
             <input
               className="nav-search"
               type="search"
               value={query}
               onChange={(e) => onQueryChange(e.target.value)}
-              placeholder="Search modules"
-              aria-label="Search modules"
+              placeholder={sectionLabel ? `Search ${sectionLabel}` : 'Search'}
+              aria-label={sectionLabel ? `Search ${sectionLabel}` : 'Search'}
             />
           </div>
         ) : (
@@ -78,41 +69,33 @@ export default function Sidebar({
         )}
 
         <div className="nav-scroll">
-          {filtered.map((entity) => {
-            const id = String(entity.configEntityId)
-            const active = route.view === 'entity' && route.entityId === id
-            const label = moduleLabel(entity)
-            const Icon = moduleIcon(id + label)
-            const sections = Array.isArray(entity.tabs)
-              ? entity.tabs.filter((t) => t.visible !== 'N').length
-              : 0
-
+          {filteredMenus.map((item) => {
+            const id = String(item.menuId)
+            const active = route.view === 'menu' && route.menuId === id
+            const Icon = menuIcon(item)
             return (
               <button
                 key={id}
                 type="button"
                 className={`nav-item${active ? ' active' : ''}`}
-                title={label}
-                onClick={() => navigateHash(`/entity/${id}`)}
+                title={item.uiName}
+                onClick={() => navigateHash(`/menu/${id}`)}
               >
                 <span className="nav-icon-wrap" aria-hidden="true">
                   <Icon />
                 </span>
                 {!collapsed ? (
                   <span className="nav-item-copy">
-                    <span className="nav-item-title">{label}</span>
-                    <span className="nav-item-sub">
-                      {sections > 0
-                        ? `${sections} ${sections === 1 ? 'tab' : 'tabs'}`
-                        : 'Module'}
-                    </span>
+                    <span className="nav-item-title">{item.uiName}</span>
+                    <span className="nav-item-sub">{item.menuType}</span>
                   </span>
                 ) : null}
               </button>
             )
           })}
-          {!collapsed && filtered.length === 0 ? (
-            <p className="nav-empty">No modules match</p>
+
+          {!collapsed && filteredMenus.length === 0 ? (
+            <p className="nav-empty">No menus available</p>
           ) : null}
         </div>
       </nav>

@@ -23,6 +23,7 @@ export function writeSession(session) {
 
 export function clearSession() {
   sessionStorage.removeItem(STORAGE_KEY)
+  sessionStorage.removeItem('tallyance.generic.dao')
 }
 
 export function getAccessToken() {

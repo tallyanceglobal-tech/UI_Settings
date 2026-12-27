@@ -1,4 +1,5 @@
 import { apiFetch } from '../../api.js'
+import { extractApiMessage } from '../../utils/friendlyError.js'
 
 const DEFAULT_PAGE_SIZE = 20
 
@@ -74,7 +75,7 @@ export async function fetchLovPage(
   const res = await apiFetch(requestUrl)
   if (!res.ok) {
     const body = await res.json().catch(() => ({}))
-    throw new Error(body.message || `LOV request failed (${res.status})`)
+    throw new Error(extractApiMessage(body, 'Unable to load options. Please try again.'))
   }
 
   const body = await res.json()

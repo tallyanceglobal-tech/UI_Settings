@@ -5,11 +5,25 @@ import LoginPage from './pages/LoginPage.jsx'
 import './App.css'
 
 function AppRoutes() {
-  const { isAuthenticated } = useAuth()
+  const { isAuthenticated, contextReady, contextError, logout } = useAuth()
 
   return (
     <RequireAuth fallback={<LoginPage />}>
-      {isAuthenticated ? <AppShell /> : null}
+      {isAuthenticated && !contextReady ? (
+        <div className="state">
+          {contextError ? (
+            <>
+              <p>{contextError}</p>
+              <button type="button" className="btn ghost" onClick={logout}>
+                Back to sign in
+              </button>
+            </>
+          ) : (
+            'Loading workspace…'
+          )}
+        </div>
+      ) : null}
+      {isAuthenticated && contextReady ? <AppShell /> : null}
     </RequireAuth>
   )
 }

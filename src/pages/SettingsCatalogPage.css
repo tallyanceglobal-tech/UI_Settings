@@ -1,0 +1,141 @@
+.settings-overlay {
+  position: absolute;
+  inset: 0;
+  z-index: 20;
+  overflow: auto;
+  padding: 1.05rem 1.85rem 2.4rem;
+  background: #fff;
+  scrollbar-width: thin;
+  scrollbar-color: #c5d0de transparent;
+  animation: settings-overlay-in 0.14s ease both;
+}
+
+@keyframes settings-overlay-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+.settings-board {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  column-gap: 2.6rem;
+  row-gap: 1.85rem;
+  align-items: start;
+  min-height: 100%;
+}
+
+.settings-board-group {
+  min-width: 0;
+}
+
+.settings-board-group h2 {
+  margin: 0 0 0.55rem;
+  padding: 0 0 0.42rem;
+  border-bottom: 1px solid #d3d8de;
+  color: #8b939e;
+  font-family: 'DM Sans', 'IBM Plex Sans', sans-serif;
+  font-size: 0.95rem;
+  font-weight: 600;
+  letter-spacing: 0.01em;
+  line-height: 1.3;
+}
+
+.settings-board-group.is-focused h2 {
+  color: #4b5563;
+  border-bottom-color: #b7c0cb;
+}
+
+.settings-board-group ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.settings-board-group li + li {
+  margin-top: 0.08rem;
+}
+
+.settings-board-group button {
+  display: block;
+  width: 100%;
+  padding: 0.28rem 0;
+  border: 0;
+  background: transparent;
+  color: #2b3138;
+  font: inherit;
+  font-size: 0.92rem;
+  font-weight: 400;
+  line-height: 1.35;
+  text-align: left;
+  cursor: pointer;
+}
+
+.settings-board-group button:hover,
+.settings-board-group button:focus-visible {
+  color: var(--brand);
+  outline: none;
+}
+
+.settings-board-empty,
+.settings-board-empty-state {
+  margin: 0.15rem 0 0;
+  color: #9aa3af;
+  font-size: 0.9rem;
+}
+
+.settings-board-empty-state {
+  padding: 0.35rem 0;
+}
+
+.menu-item-page {
+  display: grid;
+  gap: 0.85rem;
+  max-width: 720px;
+}
+
+.menu-item-page h2 {
+  margin: 0;
+  font-family: 'Sora', 'DM Sans', sans-serif;
+}
+
+.menu-item-empty {
+  margin: 0;
+  color: var(--muted);
+  font-size: 0.92rem;
+}
+
+@media (max-width: 1280px) {
+  .settings-board {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    column-gap: 2rem;
+  }
+}
+
+@media (max-width: 980px) {
+  .settings-board {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 720px) {
+  .settings-board {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    column-gap: 1.4rem;
+  }
+}
+
+@media (max-width: 480px) {
+  .settings-board {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .settings-overlay {
+    animation: none;
+  }
+}

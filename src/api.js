@@ -1,4 +1,5 @@
 import { clearSession, getAccessToken } from './auth/authStorage.js'
+import { extractApiMessage } from './utils/friendlyError.js'
 
 const API_BASE = import.meta.env.VITE_API_BASE
 const LOGIN_ENTITY = (import.meta.env.VITE_LOGIN_ENTITY_NAME || 'USER_LOGIN').toUpperCase()
@@ -34,10 +35,151 @@ export async function apiFetch(url, options = {}) {
     clearSession()
     window.location.reload()
     const body = await res.json().catch(() => ({}))
-    throw new Error(body.message || 'Session expired. Please sign in again.')
+    throw new Error(extractApiMessage(body, 'Session expired. Please sign in again.'))
   }
 
   return res
+}
+
+export function apiRoot() {
+  return String(API_BASE).replace(/\/ui-config\/?$/, '')
+}
+
+async function readJson(res) {
+  const body = await res.json().catch(() => ({}))
+  if (!res.ok) {
+    throw new Error(extractApiMessage(body, 'Please check the form and try again.'))
+  }
+  return body
+}
+
+export async function fetchUserById(userId) {
+  return readJson(await apiFetch(`${apiRoot()}/users/${userId}`))
+}
+
+export async function fetchCurrentTenant() {
+  return readJson(await apiFetch(`${apiRoot()}/tenant-preferences`))
+}
+
+export async function fetchUserRolePermissions(userId) {
+  return readJson(await apiFetch(`${apiRoot()}/users/${userId}/role-permissions`))
+}
+
+export async function fetchSettingMenus() {
+  return readJson(await apiFetch(`${apiRoot()}/setting-menus`))
+}
+
+export function entityApiKey(config) {
+  if (config?.configEntityId != null && config.configEntityId !== '') {
+    return String(config.configEntityId)
+  }
+  return config?.entityName || config?.name || ''
+}
+
+const entityRecordRequests = new Map()
+const entityRecordByIdRequests = new Map()
+
+function recordCacheKey(entityKey, id) {
+  return `${String(entityKey)}:${String(id)}`
+}
+
+export function clearEntityRecordsCache(entityKey) {
+  if (entityKey == null || entityKey === '') {
+    entityRecordRequests.clear()
+    entityRecordByIdRequests.clear()
+    return
+  }
+  const key = String(entityKey)
+  entityRecordRequests.delete(key)
+  const prefix = `${key}:`
+  for (const cacheKey of [...entityRecordByIdRequests.keys()]) {
+    if (cacheKey.startsWith(prefix)) {
+      entityRecordByIdRequests.delete(cacheKey)
+    }
+  }
+}
+
+export async function fetchEntityRecords(entityKey, { force = false } = {}) {
+  const key = String(entityKey)
+  if (force) {
+    entityRecordRequests.delete(key)
+  }
+  if (entityRecordRequests.has(key)) {
+    return entityRecordRequests.get(key)
+  }
+
+  const request = (async () => {
+    return readJson(
+      await apiFetch(`${apiRoot()}/entities/${encodeURIComponent(entityKey)}`),
+    )
+  })().catch((err) => {
+    if (entityRecordRequests.get(key) === request) {
+      entityRecordRequests.delete(key)
+    }
+    throw err
+  })
+
+  entityRecordRequests.set(key, request)
+  return request
+}
+
+export async function fetchEntityRecord(entityKey, id, { force = false } = {}) {
+  const key = recordCacheKey(entityKey, id)
+  if (force) {
+    entityRecordByIdRequests.delete(key)
+  }
+  if (entityRecordByIdRequests.has(key)) {
+    return entityRecordByIdRequests.get(key)
+  }
+
+  const request = (async () => {
+    return readJson(
+      await apiFetch(
+        `${apiRoot()}/entities/${encodeURIComponent(entityKey)}/${encodeURIComponent(id)}`,
+      ),
+    )
+  })().catch((err) => {
+    if (entityRecordByIdRequests.get(key) === request) {
+      entityRecordByIdRequests.delete(key)
+    }
+    throw err
+  })
+
+  entityRecordByIdRequests.set(key, request)
+  return request
+}
+
+export async function createEntityRecord(entityKey, body) {
+  const saved = await readJson(
+    await apiFetch(`${apiRoot()}/entities/${encodeURIComponent(entityKey)}`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body),
+    }),
+  )
+  clearEntityRecordsCache(entityKey)
+  return saved
+}
+
+export async function updateEntityRecord(entityKey, id, body) {
+  const saved = await readJson(
+    await apiFetch(
+      `${apiRoot()}/entities/${encodeURIComponent(entityKey)}/${encodeURIComponent(id)}`,
+      {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(body),
+      },
+    ),
+  )
+  clearEntityRecordsCache(entityKey)
+  return saved
+}
+
+const uiConfigRequests = new Map()
+
+export function clearUiConfigCache() {
+  uiConfigRequests.clear()
 }
 
 export async function fetchUiConfig({ entityId, entityName, skipAuth } = {}) {
@@ -48,12 +190,26 @@ export async function fetchUiConfig({ entityId, entityName, skipAuth } = {}) {
   const query = params.toString()
   const url = query ? `${API_BASE}?${query}` : API_BASE
   const isLoginConfig = String(entityName || '').toUpperCase() === LOGIN_ENTITY
-  const res = await apiFetch(url, {
-    skipAuth: skipAuth ?? isLoginConfig,
-  })
-  if (!res.ok) {
-    const body = await res.json().catch(() => ({}))
-    throw new Error(body.message || `Request failed (${res.status})`)
+  const cacheKey = `${url}|${skipAuth ?? isLoginConfig ? 'public' : 'auth'}`
+
+  if (uiConfigRequests.has(cacheKey)) {
+    return uiConfigRequests.get(cacheKey)
   }
-  return res.json()
+
+  const request = (async () => {
+    const res = await apiFetch(url, {
+      skipAuth: skipAuth ?? isLoginConfig,
+    })
+    if (!res.ok) {
+      const body = await res.json().catch(() => ({}))
+      throw new Error(extractApiMessage(body, 'Unable to load the form. Please try again.'))
+    }
+    return res.json()
+  })().catch((err) => {
+    uiConfigRequests.delete(cacheKey)
+    throw err
+  })
+
+  uiConfigRequests.set(cacheKey, request)
+  return request
 }

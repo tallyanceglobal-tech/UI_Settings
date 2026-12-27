@@ -15,7 +15,11 @@ dist-ssr
 # Local Vite / env overrides (secrets & machine URLs) — keep working copies, never commit
 .env
 .env.*
+.env.local
+.env.*.local
 !.env.example
+coverage
+.vite/
 
 README.md
 **/README.md

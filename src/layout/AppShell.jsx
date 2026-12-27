@@ -1,64 +1,153 @@
-import { useEffect, useMemo, useState } from 'react'
-import { fetchUiConfig } from '../api.js'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { useAuth } from '../auth/AuthContext.jsx'
-import useHashRoute from '../hooks/useHashRoute.js'
-import DynamicEntityForm from '../components/DynamicEntityForm.jsx'
+import { IconSettings } from '../components/NavIcons.jsx'
+import GenericDao from '../dao/GenericDao.js'
+import useHashRoute, { navigateHash } from '../hooks/useHashRoute.js'
 import HomePage from '../pages/HomePage.jsx'
+import MenuItemPage from '../pages/MenuItemPage.jsx'
+import SettingsCatalogPage from '../pages/SettingsCatalogPage.jsx'
 import Sidebar from './Sidebar.jsx'
-import { moduleLabel } from '../utils/moduleLabel.js'
+import {
+  menuTypeLabel,
+  roleLabel as readableRoleLabel,
+  settingTypeLabel,
+  tenantLabel,
+  userDisplayName,
+} from '../utils/displayNames.js'
 import './AppShell.css'
 
-const LOGIN_ENTITY =
-  import.meta.env.VITE_LOGIN_ENTITY_NAME || 'USER_LOGIN'
+function findMenuItem(catalog, menuId) {
+  const top = (catalog?.menus || []).find((item) => String(item.menuId) === String(menuId))
+  if (top) return top
+  for (const group of catalog?.settingGroups || []) {
+    const match = (group.items || []).find((item) => String(item.menuId) === String(menuId))
+    if (match) return match
+  }
+  return null
+}
+
+function isSettingsRoute(route) {
+  return route?.view === 'settings' || route?.view === 'settings-group'
+}
+
+function contentHash(route) {
+  if (route?.view === 'menu' && route.menuId) {
+    if (route.isNew) return `/menu/${route.menuId}/new`
+    if (route.recordId) return `/menu/${route.menuId}/${encodeURIComponent(route.recordId)}`
+    return `/menu/${route.menuId}`
+  }
+  if (route?.view === 'entity' && route.entityId) return `/entity/${route.entityId}`
+  return '/home'
+}
+
+const HOME_ROUTE = {
+  view: 'home',
+  entityId: null,
+  menuId: null,
+  groupName: null,
+  recordId: null,
+  isNew: false,
+}
 
 export default function AppShell() {
-  const { user, logout } = useAuth()
+  const { user, tenant, access, logout } = useAuth()
   const route = useHashRoute()
-  const [entities, setEntities] = useState([])
-  const [loading, setLoading] = useState(true)
-  const [error, setError] = useState('')
+  const catalog = GenericDao.get('menus') || { menus: [], settingGroups: [] }
   const [query, setQuery] = useState('')
   const [collapsed, setCollapsed] = useState(false)
+  const [settingsOpen, setSettingsOpen] = useState(() => isSettingsRoute(route))
+  const [settingsGroup, setSettingsGroup] = useState(() =>
+    route.view === 'settings-group' ? route.groupName : null,
+  )
+  const lastContentRef = useRef(isSettingsRoute(route) ? HOME_ROUTE : route)
+  const gearRef = useRef(null)
+  const overlayRef = useRef(null)
+  const settingGroups = Array.isArray(catalog.settingGroups) ? catalog.settingGroups : []
+  const settingLabel = settingTypeLabel(catalog)
+  const roleLabel = readableRoleLabel(access, user)
+  const tenantName = tenantLabel(tenant)
+  const accountName = userDisplayName(user)
+  const menuSectionLabel = menuTypeLabel(catalog)
+  const contentRoute = isSettingsRoute(route) ? lastContentRef.current : route
 
   useEffect(() => {
-    let cancelled = false
+    if (isSettingsRoute(route)) {
+      setSettingsOpen(true)
+      setSettingsGroup(route.view === 'settings-group' ? route.groupName : null)
+      return
+    }
+    lastContentRef.current = route
+    setSettingsOpen(false)
+    setSettingsGroup(null)
+  }, [route])
 
-    async function loadAll() {
-      setLoading(true)
-      setError('')
-      try {
-        const data = await fetchUiConfig()
-        if (cancelled) return
-        const list = (Array.isArray(data) ? data : [data]).filter(
-          (e) => String(e?.entityName || '').toUpperCase() !== LOGIN_ENTITY.toUpperCase(),
-        )
-        setEntities(list)
-      } catch (err) {
-        if (!cancelled) {
-          setEntities([])
-          setError(err.message || 'Failed to load workspace')
-        }
-      } finally {
-        if (!cancelled) setLoading(false)
+  function restoreContentHash() {
+    if (isSettingsRoute(route)) {
+      navigateHash(contentHash(lastContentRef.current))
+    }
+  }
+
+  function closeSettings() {
+    setSettingsOpen(false)
+    setSettingsGroup(null)
+    restoreContentHash()
+  }
+
+  function openSettings(groupName = null) {
+    setSettingsGroup(groupName)
+    setSettingsOpen(true)
+  }
+
+  function toggleSettings() {
+    if (settingsOpen) {
+      closeSettings()
+      return
+    }
+    openSettings(null)
+  }
+
+  useEffect(() => {
+    if (!settingsOpen) return undefined
+
+    function onKeyDown(event) {
+      if (event.key === 'Escape') {
+        event.preventDefault()
+        closeSettings()
       }
     }
 
-    loadAll()
-    return () => {
-      cancelled = true
+    function onPointerDown(event) {
+      const target = event.target
+      if (gearRef.current?.contains(target)) return
+      if (overlayRef.current?.contains(target)) return
+      closeSettings()
     }
-  }, [])
 
-  const selected = useMemo(() => {
-    if (route.view !== 'entity') return null
-    return entities.find((e) => String(e.configEntityId) === String(route.entityId)) || null
-  }, [entities, route])
+    window.addEventListener('keydown', onKeyDown)
+    window.addEventListener('mousedown', onPointerDown)
+    return () => {
+      window.removeEventListener('keydown', onKeyDown)
+      window.removeEventListener('mousedown', onPointerDown)
+    }
+  }, [settingsOpen, route])
+
+  const selectedMenu = useMemo(
+    () => (contentRoute.view === 'menu' ? findMenuItem(catalog, contentRoute.menuId) : null),
+    [catalog, contentRoute],
+  )
+
+  const title = (() => {
+    if (contentRoute.view === 'home') return 'Home'
+    if (contentRoute.view === 'menu') return selectedMenu?.uiName || menuSectionLabel || ''
+    return tenantName
+  })()
 
   return (
-    <div className="app-frame">
+    <div className={`app-frame${settingsOpen ? ' is-settings-open' : ''}`}>
       <Sidebar
-        entities={entities}
-        route={route}
+        catalog={catalog}
+        tenant={tenant}
+        route={contentRoute}
         query={query}
         onQueryChange={setQuery}
         collapsed={collapsed}
@@ -68,28 +157,35 @@ export default function AppShell() {
       <div className="app-main">
         <header className="app-topbar">
           <div>
-            <p className="app-topbar-kicker">Workspace</p>
-            <h1 className="app-topbar-title">
-              {route.view === 'home'
-                ? 'Home'
-                : selected
-                  ? moduleLabel(selected)
-                  : 'Module'}
-            </h1>
+            {tenantName ? <p className="app-topbar-kicker">{tenantName}</p> : null}
+            <h1 className="app-topbar-title">{title}</h1>
           </div>
 
           <div className="app-topbar-right">
-            <p className="app-topbar-note">
-              {entities.length} {entities.length === 1 ? 'module' : 'modules'}
-            </p>
+            {roleLabel ? <p className="app-topbar-role">{roleLabel}</p> : null}
+            {settingGroups.length > 0 ? (
+              <button
+                ref={gearRef}
+                type="button"
+                className={`topbar-icon-btn${settingsOpen ? ' is-active' : ''}`}
+                aria-label={settingLabel || undefined}
+                title={settingLabel || undefined}
+                aria-pressed={settingsOpen}
+                aria-expanded={settingsOpen}
+                aria-haspopup="dialog"
+                onClick={toggleSettings}
+              >
+                <IconSettings />
+              </button>
+            ) : null}
             <div className="topbar-user" tabIndex={0}>
               <span className="topbar-user-avatar" aria-hidden="true">
-                {(user?.username || 'U').slice(0, 1).toUpperCase()}
+                {(accountName || '?').slice(0, 1).toUpperCase()}
               </span>
-              <div className="topbar-user-panel" role="menu" aria-label="Account menu">
+              <div className="topbar-user-panel" role="menu" aria-label={accountName || undefined}>
                 <div className="topbar-user-meta">
-                  <strong>{user?.username || 'User'}</strong>
-                  <small>Signed in</small>
+                  {accountName ? <strong>{accountName}</strong> : null}
+                  {roleLabel ? <small>{roleLabel}</small> : null}
                 </div>
                 <button
                   type="button"
@@ -104,22 +200,36 @@ export default function AppShell() {
           </div>
         </header>
 
-        <main className="app-content">
-          {loading ? <div className="state">Loading workspace…</div> : null}
-          {!loading && error ? <div className="state error">{error}</div> : null}
+        <div className="app-stage">
+          <main className="app-content">
+            <div className="app-page" inert={settingsOpen || undefined} aria-hidden={settingsOpen || undefined}>
+              {contentRoute.view === 'home' ? (
+                <HomePage catalog={catalog} user={user} onOpenSettingsGroup={openSettings} />
+              ) : null}
 
-          {!loading && !error && route.view === 'home' ? (
-            <HomePage entities={entities} user={user} />
-          ) : null}
+              {contentRoute.view === 'menu' ? (
+                <MenuItemPage
+                  menuId={contentRoute.menuId}
+                  recordId={contentRoute.recordId}
+                  isNew={contentRoute.isNew}
+                />
+              ) : null}
 
-          {!loading && !error && route.view === 'entity' && selected ? (
-            <DynamicEntityForm key={selected.configEntityId} config={selected} />
-          ) : null}
+              {contentRoute.view === 'entity' ? (
+                <div className="state">Choose an item from the side menu.</div>
+              ) : null}
+            </div>
+          </main>
 
-          {!loading && !error && route.view === 'entity' && !selected ? (
-            <div className="state">Module not found. Choose another item from the side menu.</div>
+          {settingsOpen ? (
+            <SettingsCatalogPage
+              overlayRef={overlayRef}
+              groupName={settingsGroup}
+              label={settingLabel}
+              onClose={closeSettings}
+            />
           ) : null}
-        </main>
+        </div>
       </div>
     </div>
   )

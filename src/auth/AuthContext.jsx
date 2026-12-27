@@ -1,4 +1,8 @@
-import { createContext, useCallback, useContext, useMemo, useState } from 'react'
+import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react'
+import GenericDao from '../dao/GenericDao.js'
+import { loadSessionContext } from '../dao/sessionBootstrap.js'
+import { clearEntityRecordsCache, clearUiConfigCache } from '../api.js'
+import { friendlyErrorMessage } from '../utils/friendlyError.js'
 import { clearSession, readSession, writeSession } from './authStorage.js'
 
 const AuthContext = createContext(null)
@@ -38,7 +42,7 @@ async function authenticate(values) {
   })
   const body = await res.json().catch(() => ({}))
   if (!res.ok) {
-    throw new Error(body.message || body.error || `Login failed (${res.status})`)
+    throw new Error(friendlyErrorMessage(body, 'Login failed. Please try again.'))
   }
 
   const accessToken = body.access_token || body.accessToken || body.token
@@ -58,29 +62,75 @@ async function authenticate(values) {
 
 export function AuthProvider({ children }) {
   const [session, setSession] = useState(() => readSession())
+  const [contextReady, setContextReady] = useState(() => GenericDao.hasSessionContext())
+  const [contextError, setContextError] = useState('')
 
   const login = useCallback(async (values) => {
     const next = await authenticate(values)
+    GenericDao.clear()
+    clearUiConfigCache()
+    clearEntityRecordsCache()
     writeSession(next)
+    setContextReady(false)
+    setContextError('')
     setSession(next)
     return next
   }, [])
 
   const logout = useCallback(() => {
+    GenericDao.clear()
+    clearUiConfigCache()
+    clearEntityRecordsCache()
     clearSession()
     setSession(null)
+    setContextReady(false)
+    setContextError('')
   }, [])
+
+  useEffect(() => {
+    if (!session?.access_token) {
+      setContextReady(false)
+      return undefined
+    }
+    let cancelled = false
+    async function hydrate() {
+      if (!GenericDao.hasSessionContext()) {
+        setContextReady(false)
+      }
+      try {
+        await loadSessionContext({ force: true })
+        if (!cancelled) {
+          setContextReady(true)
+          setContextError('')
+        }
+      } catch (err) {
+        if (!cancelled) {
+          setContextReady(false)
+          setContextError(err.message || 'Failed to load session context')
+        }
+      }
+    }
+    hydrate()
+    return () => {
+      cancelled = true
+    }
+  }, [session?.access_token])
 
   const value = useMemo(
     () => ({
       session,
-      user: session?.user || null,
+      user: GenericDao.get('user') || session?.user || null,
+      tenant: GenericDao.get('tenant'),
+      access: GenericDao.get('access'),
+      menus: GenericDao.get('menus'),
       accessToken: session?.access_token || null,
       isAuthenticated: Boolean(session?.access_token || session?.token),
+      contextReady,
+      contextError,
       login,
       logout,
     }),
-    [session, login, logout],
+    [session, contextReady, contextError, login, logout],
   )
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>
