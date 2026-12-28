@@ -90,6 +90,8 @@ export default function DynamicEntityForm({
   recordId = '',
   onBack,
   onSaved,
+  presetValues = null,
+  embedded = false,
 }) {
   const tabs = useMemo(
     () => (config?.tabs || []).filter((t) => t.visible !== 'N'),
@@ -97,7 +99,7 @@ export default function DynamicEntityForm({
   )
 
   const [activeTab, setActiveTab] = useState(tabs[0]?.tabName || '')
-  const [values, setValues] = useState(() => initialValues || {})
+  const [values, setValues] = useState(() => ({ ...(initialValues || {}), ...(presetValues || {}) }))
   const [selectedId, setSelectedId] = useState(recordId ? String(recordId) : '')
   const [saving, setSaving] = useState(false)
   const [loadingRecord, setLoadingRecord] = useState(Boolean(recordId))
@@ -107,14 +109,15 @@ export default function DynamicEntityForm({
   const isLogin = variant === 'login'
   const entityKey = entityApiKey(config)
   const editing = Boolean(selectedId)
+  const presetKey = JSON.stringify(presetValues || null)
 
   useEffect(() => {
     setActiveTab(tabs[0]?.tabName || '')
-    setValues(initialValues || {})
+    setValues({ ...(initialValues || {}), ...(presetValues || {}) })
     setSelectedId(recordId ? String(recordId) : '')
     setStatus('')
     setError('')
-  }, [config?.configEntityId, tabs, initialValues, recordId])
+  }, [config?.configEntityId, tabs, initialValues, recordId, presetKey])
 
   useEffect(() => {
     if (isLogin || !entityKey || !recordId) {
@@ -184,7 +187,7 @@ export default function DynamicEntityForm({
     setError('')
     setStatus('')
     try {
-      const body = payloadFromValues(config, values)
+      const body = { ...payloadFromValues(config, values), ...(presetValues || {}) }
       const saved = selectedId
         ? await updateEntityRecord(entityKey, selectedId, body)
         : await createEntityRecord(entityKey, body)
@@ -203,7 +206,8 @@ export default function DynamicEntityForm({
   if (!config) return null
 
   return (
-    <section className={`entity-panel${isLogin ? ' entity-panel-login' : ''}`}>
+    <section className={`entity-panel${isLogin ? ' entity-panel-login' : ''}${embedded ? ' entity-panel-embedded' : ''}`}>
+      {embedded ? null : (
       <header className="entity-header">
         <div className="entity-header-row">
           <h1>
@@ -220,6 +224,7 @@ export default function DynamicEntityForm({
           ) : null}
         </div>
       </header>
+      )}
 
       {showTabBar ? (
         <div className="tab-bar" role="tablist" aria-label="Entity tabs">

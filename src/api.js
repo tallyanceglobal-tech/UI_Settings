@@ -91,6 +91,12 @@ export function clearEntityRecordsCache(entityKey) {
   }
   const key = String(entityKey)
   entityRecordRequests.delete(key)
+  const listPrefix = `${key}|`
+  for (const cacheKey of [...entityRecordRequests.keys()]) {
+    if (cacheKey.startsWith(listPrefix)) {
+      entityRecordRequests.delete(cacheKey)
+    }
+  }
   const prefix = `${key}:`
   for (const cacheKey of [...entityRecordByIdRequests.keys()]) {
     if (cacheKey.startsWith(prefix)) {
@@ -99,8 +105,8 @@ export function clearEntityRecordsCache(entityKey) {
   }
 }
 
-export async function fetchEntityRecords(entityKey, { force = false } = {}) {
-  const key = String(entityKey)
+export async function fetchEntityRecords(entityKey, { force = false, filterField, filterValue } = {}) {
+  const key = `${String(entityKey)}|${filterField || ''}|${filterValue ?? ''}`
   if (force) {
     entityRecordRequests.delete(key)
   }
@@ -108,10 +114,14 @@ export async function fetchEntityRecords(entityKey, { force = false } = {}) {
     return entityRecordRequests.get(key)
   }
 
+  const params = new URLSearchParams()
+  if (filterField) params.set('filterField', String(filterField))
+  if (filterValue != null && filterValue !== '') params.set('filterValue', String(filterValue))
+  const query = params.toString()
+  const url = `${apiRoot()}/entities/${encodeURIComponent(entityKey)}${query ? `?${query}` : ''}`
+
   const request = (async () => {
-    return readJson(
-      await apiFetch(`${apiRoot()}/entities/${encodeURIComponent(entityKey)}`),
-    )
+    return readJson(await apiFetch(url))
   })().catch((err) => {
     if (entityRecordRequests.get(key) === request) {
       entityRecordRequests.delete(key)

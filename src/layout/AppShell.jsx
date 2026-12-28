@@ -33,7 +33,14 @@ function isSettingsRoute(route) {
 function contentHash(route) {
   if (route?.view === 'menu' && route.menuId) {
     if (route.isNew) return `/menu/${route.menuId}/new`
-    if (route.recordId) return `/menu/${route.menuId}/${encodeURIComponent(route.recordId)}`
+    if (route.recordId) {
+      let path = `/menu/${route.menuId}/${encodeURIComponent(route.recordId)}`
+      if (route.sectionId) path += `/${encodeURIComponent(route.sectionId)}`
+      if (route.lineId) path += `/${encodeURIComponent(route.lineId)}`
+      if (route.childIsNew) path += '/new'
+      else if (route.childRecordId) path += `/${encodeURIComponent(route.childRecordId)}`
+      return path
+    }
     return `/menu/${route.menuId}`
   }
   if (route?.view === 'entity' && route.entityId) return `/entity/${route.entityId}`
@@ -47,6 +54,10 @@ const HOME_ROUTE = {
   groupName: null,
   recordId: null,
   isNew: false,
+  sectionId: null,
+  lineId: null,
+  childRecordId: null,
+  childIsNew: false,
 }
 
 export default function AppShell() {
@@ -69,6 +80,8 @@ export default function AppShell() {
   const accountName = userDisplayName(user)
   const menuSectionLabel = menuTypeLabel(catalog)
   const contentRoute = isSettingsRoute(route) ? lastContentRef.current : route
+  const workspaceOpen =
+    contentRoute.view === 'menu' && Boolean(contentRoute.recordId) && !contentRoute.isNew
 
   useEffect(() => {
     if (isSettingsRoute(route)) {
@@ -80,6 +93,14 @@ export default function AppShell() {
     setSettingsOpen(false)
     setSettingsGroup(null)
   }, [route])
+
+  useEffect(() => {
+    if (workspaceOpen) {
+      setCollapsed(true)
+      return
+    }
+    setCollapsed(false)
+  }, [workspaceOpen])
 
   function restoreContentHash() {
     if (isSettingsRoute(route)) {
@@ -143,7 +164,7 @@ export default function AppShell() {
   })()
 
   return (
-    <div className={`app-frame${settingsOpen ? ' is-settings-open' : ''}`}>
+    <div className={`app-frame${settingsOpen ? ' is-settings-open' : ''}${workspaceOpen ? ' is-workspace' : ''}`}>
       <Sidebar
         catalog={catalog}
         tenant={tenant}
@@ -212,6 +233,10 @@ export default function AppShell() {
                   menuId={contentRoute.menuId}
                   recordId={contentRoute.recordId}
                   isNew={contentRoute.isNew}
+                  sectionId={contentRoute.sectionId}
+                  lineId={contentRoute.lineId}
+                  childRecordId={contentRoute.childRecordId}
+                  childIsNew={contentRoute.childIsNew}
                 />
               ) : null}
 

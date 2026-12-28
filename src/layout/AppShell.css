@@ -190,6 +190,15 @@
   scrollbar-color: #c5d0de transparent;
 }
 
+.app-frame.is-workspace .app-content {
+  padding: 0.7rem 0.8rem 0.9rem;
+}
+
+.app-frame.is-workspace .app-topbar {
+  padding-top: 0.7rem;
+  padding-bottom: 0.7rem;
+}
+
 .app-page {
   min-height: 100%;
 }

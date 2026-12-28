@@ -8,7 +8,15 @@ function emptyRoute(view) {
     groupName: null,
     recordId: null,
     isNew: false,
+    sectionId: null,
+    lineId: null,
+    childRecordId: null,
+    childIsNew: false,
   }
+}
+
+function decodePart(value) {
+  return value ? decodeURIComponent(value) : ''
 }
 
 function parseHash(hash) {
@@ -20,12 +28,17 @@ function parseHash(hash) {
     return { ...emptyRoute('entity'), entityId: String(parts[1]) }
   }
   if (parts[0] === 'menu' && parts[1]) {
-    const extra = parts[2] ? decodeURIComponent(parts[2]) : ''
+    const extra = decodePart(parts[2])
+    const childPart = decodePart(parts[5])
     return {
       ...emptyRoute('menu'),
       menuId: String(parts[1]),
       isNew: extra === 'new',
       recordId: extra && extra !== 'new' ? extra : null,
+      sectionId: parts[3] ? decodePart(parts[3]) : null,
+      lineId: parts[4] ? decodePart(parts[4]) : null,
+      childRecordId: childPart && childPart !== 'new' ? childPart : null,
+      childIsNew: childPart === 'new',
     }
   }
   if (parts[0] === 'settings' && parts[1]) {
@@ -38,6 +51,19 @@ function parseHash(hash) {
     return emptyRoute('settings')
   }
   return emptyRoute('home')
+}
+
+export function menuRecordPath(menuId, recordId, sectionId, lineId, childRecordId) {
+  let path = `/menu/${menuId}`
+  if (!recordId) return path
+  path += `/${encodeURIComponent(recordId)}`
+  if (!sectionId) return path
+  path += `/${encodeURIComponent(sectionId)}`
+  if (!lineId) return path
+  path += `/${encodeURIComponent(lineId)}`
+  if (!childRecordId) return path
+  path += `/${encodeURIComponent(childRecordId)}`
+  return path
 }
 
 export function navigateHash(to) {

@@ -5,7 +5,7 @@ import { navigateHash } from '../hooks/useHashRoute.js'
 import { friendlyFormError } from '../utils/friendlyError.js'
 import { moduleLabel } from '../utils/moduleLabel.js'
 
-export default function EntityListPage({ config, menuId }) {
+export default function EntityListPage({ config, menuId, firstTabOnly = false }) {
   const entityKey = entityApiKey(config)
   const [records, setRecords] = useState([])
   const [search, setSearch] = useState('')
@@ -65,6 +65,7 @@ export default function EntityListPage({ config, menuId }) {
           onSearchChange={setSearch}
           onAdd={openAdd}
           onOpen={openRecord}
+          firstTabOnly={firstTabOnly}
         />
       ) : null}
       {error ? <div className="state error entity-grid-status">{error}</div> : null}

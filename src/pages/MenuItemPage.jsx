@@ -4,7 +4,9 @@ import DynamicEntityForm from '../components/DynamicEntityForm.jsx'
 import GenericDao from '../dao/GenericDao.js'
 import { hasPermission } from '../dao/sessionBootstrap.js'
 import { navigateHash } from '../hooks/useHashRoute.js'
+import { childEntities } from '../utils/entityRelations.js'
 import EntityListPage from './EntityListPage.jsx'
+import WorkspacePage from './WorkspacePage.jsx'
 import './SettingsCatalogPage.css'
 
 function findMenuItem(menuId) {
@@ -58,8 +60,17 @@ function matchUiConfig(catalog, uiName) {
   )
 }
 
-export default function MenuItemPage({ menuId, recordId = null, isNew = false }) {
+export default function MenuItemPage({
+  menuId,
+  recordId = null,
+  isNew = false,
+  sectionId = null,
+  lineId = null,
+  childRecordId = null,
+  childIsNew = false,
+}) {
   const item = findMenuItem(menuId)
+  const [catalog, setCatalog] = useState([])
   const [config, setConfig] = useState(null)
   const [loading, setLoading] = useState(Boolean(item))
 
@@ -67,6 +78,7 @@ export default function MenuItemPage({ menuId, recordId = null, isNew = false })
     const current = findMenuItem(menuId)
     if (!current) {
       setConfig(null)
+      setCatalog([])
       setLoading(false)
       return undefined
     }
@@ -75,9 +87,16 @@ export default function MenuItemPage({ menuId, recordId = null, isNew = false })
       setLoading(true)
       try {
         const data = await fetchUiConfig()
-        if (!cancelled) setConfig(matchUiConfig(data, current.uiName))
+        const list = Array.isArray(data) ? data : data ? [data] : []
+        if (!cancelled) {
+          setCatalog(list)
+          setConfig(matchUiConfig(list, current.uiName))
+        }
       } catch {
-        if (!cancelled) setConfig(null)
+        if (!cancelled) {
+          setCatalog([])
+          setConfig(null)
+        }
       } finally {
         if (!cancelled) setLoading(false)
       }
@@ -102,18 +121,58 @@ export default function MenuItemPage({ menuId, recordId = null, isNew = false })
 
   if (config) {
     const listPath = `/menu/${menuId}`
-    if (isNew || recordId) {
+    const children = childEntities(catalog, config)
+    if (isNew) {
       return (
         <DynamicEntityForm
-          key={`${config.configEntityId || item.menuId}-${isNew ? 'new' : recordId}`}
+          key={`${config.configEntityId || item.menuId}-new`}
           config={config}
-          recordId={isNew ? '' : recordId}
+          recordId=""
+          onBack={() => navigateHash(listPath)}
+          onSaved={(nextId) => {
+            if (children.length && nextId) {
+              navigateHash(`/menu/${menuId}/${encodeURIComponent(nextId)}`)
+              return
+            }
+            navigateHash(listPath)
+          }}
+        />
+      )
+    }
+    if (recordId && children.length) {
+      return (
+        <WorkspacePage
+          key={`${config.configEntityId}-${recordId}`}
+          menuId={menuId}
+          config={config}
+          catalog={catalog}
+          recordId={recordId}
+          sectionId={sectionId}
+          lineId={lineId}
+          childRecordId={childRecordId}
+          childIsNew={childIsNew}
+        />
+      )
+    }
+    if (recordId) {
+      return (
+        <DynamicEntityForm
+          key={`${config.configEntityId || item.menuId}-${recordId}`}
+          config={config}
+          recordId={recordId}
           onBack={() => navigateHash(listPath)}
           onSaved={() => navigateHash(listPath)}
         />
       )
     }
-    return <EntityListPage key={config.configEntityId || item.menuId} config={config} menuId={menuId} />
+    return (
+      <EntityListPage
+        key={config.configEntityId || item.menuId}
+        config={config}
+        menuId={menuId}
+        firstTabOnly={children.length > 0}
+      />
+    )
   }
 
   return (
