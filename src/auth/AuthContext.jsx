@@ -108,6 +108,7 @@ export function AuthProvider({ children }) {
         GenericDao.clear()
         clearUiConfigCache()
         clearEntityRecordsCache()
+        clearLookupCache()
         setSession(null)
         setContextReady(false)
         return

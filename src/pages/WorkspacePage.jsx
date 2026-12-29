@@ -432,7 +432,7 @@ export default function WorkspacePage({
                 align="right"
               />
             ) : null}
-            {markEditorOpen ? <div className="workspace-toolbar-slot" ref={setHeaderSlot} /> : null}
+            <div className="workspace-toolbar-slot" ref={setHeaderSlot} />
             {markEditorOpen ? null : (
               <button type="button" className="btn ghost" onClick={goBack}>
                 Back
@@ -449,6 +449,8 @@ export default function WorkspacePage({
             config={config}
             recordId={recordId}
             embedded
+            dockActions
+            actionsTarget={headerSlot}
             onDirtyChange={setFormDirty}
             onSaved={async () => {
               const data = await fetchEntityRecord(parentKey, recordId, { force: true })
@@ -506,6 +508,8 @@ export default function WorkspacePage({
               presetValues={linePreset}
               context={lineContext}
               embedded
+              dockActions
+              actionsTarget={headerSlot}
               onDirtyChange={setFormDirty}
               onBack={() => navigateHash(sectionPath(String(activeChild.configEntityId)))}
               onSaved={() => navigateHash(sectionPath(String(activeChild.configEntityId)))}
@@ -656,6 +660,9 @@ export default function WorkspacePage({
                   presetValues={drawingPreset}
                   context={drawingContext}
                   embedded
+                  dockActions
+                  actionsTarget={headerSlot}
+                  onDirtyChange={setFormDirty}
                   onSaved={() => navigateHash(sectionPath(String(activeChild.configEntityId), lineId))}
                 />
               </div>

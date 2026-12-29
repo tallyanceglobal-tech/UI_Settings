@@ -124,6 +124,80 @@ export function IconShip(props) {
   )
 }
 
+export function IconFactory(props) {
+  return (
+    <Svg {...props}>
+      <path d="M3.5 20.5V10l5 3V10l5 3V10l5 3V4.5h2.5v16z" />
+      <path d="M3.5 20.5h17" />
+      <path d="M7 17h2M11.5 17h2M16 17h2" />
+    </Svg>
+  )
+}
+
+export function IconClipboardCheck(props) {
+  return (
+    <Svg {...props}>
+      <rect x="5" y="4.5" width="14" height="16.5" rx="1.5" />
+      <path d="M9 4.5V3.5h6v1" />
+      <path d="m9 13 2.2 2.2L15.5 11" />
+    </Svg>
+  )
+}
+
+export function IconReceipt(props) {
+  return (
+    <Svg {...props}>
+      <path d="M6 3.5h12v17l-2-1.3-2 1.3-2-1.3-2 1.3-2-1.3-2 1.3z" />
+      <path d="M9 8h6M9 11.5h6M9 15h4" />
+    </Svg>
+  )
+}
+
+export function IconBook(props) {
+  return (
+    <Svg {...props}>
+      <path d="M5 4.5A1.5 1.5 0 0 1 6.5 3H19v15H6.5A1.5 1.5 0 0 0 5 19.5z" />
+      <path d="M5 19.5A1.5 1.5 0 0 0 6.5 21H19v-3" />
+      <path d="M9 7.5h6" />
+    </Svg>
+  )
+}
+
+export function IconCalculator(props) {
+  return (
+    <Svg {...props}>
+      <rect x="5" y="3" width="14" height="18" rx="1.5" />
+      <rect x="8" y="6" width="8" height="3.5" rx="0.6" />
+      <path d="M8.5 13h.01M12 13h.01M15.5 13h.01M8.5 16.5h.01M12 16.5h.01M15.5 16.5h.01" />
+    </Svg>
+  )
+}
+
+export function IconQuote(props) {
+  return (
+    <Svg {...props}>
+      <path d="M8 3.5h6.5L19 8v12.5a1 1 0 0 1-1 1H8a1 1 0 0 1-1-1V4.5a1 1 0 0 1 1-1z" />
+      <path d="M14.5 3.5V8H19" />
+      <path d="M10 12h4.5M10 12c1.6 0 2.6.9 2.6 2s-1 2-2.6 2l3.4 3" />
+    </Svg>
+  )
+}
+
+// Icons picked by name: the menu's ui_icon or name containing one of these words.
+const ICON_WORDS = [
+  [/production|fabricat|manufactur/, IconFactory],
+  [/inspection|quality|qc\b/, IconClipboardCheck],
+  [/report|analytic|insight/, IconChart],
+  [/billing|invoice/, IconReceipt],
+  [/ledger|account/, IconBook],
+  [/inventory|stock|warehouse/, IconBox],
+  [/estimat|calculat/, IconCalculator],
+  [/quotation|quatation|quote/, IconQuote],
+  [/dashboard|home/, IconGrid],
+  [/order/, IconDoc],
+  [/user|role|people/, IconUsers],
+]
+
 const MODULE_ICONS = [
   IconGrid,
   IconDoc,
@@ -139,6 +213,9 @@ const MODULE_ICONS = [
 /** Pick a stable icon for a module from its name/id. */
 export function moduleIcon(seed) {
   const text = String(seed || '')
+  const lower = text.toLowerCase()
+  const named = ICON_WORDS.find(([pattern]) => pattern.test(lower))
+  if (named) return named[1]
   let hash = 0
   for (let i = 0; i < text.length; i += 1) {
     hash = (hash * 31 + text.charCodeAt(i)) >>> 0

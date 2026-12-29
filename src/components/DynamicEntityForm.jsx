@@ -1,4 +1,5 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useId, useMemo, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
 import {
   createEntityRecord,
   entityApiKey,
@@ -97,7 +98,10 @@ export default function DynamicEntityForm({
   embedded = false,
   context = null,
   onDirtyChange,
+  dockActions = false,
+  actionsTarget = null,
 }) {
+  const formId = useId()
   const tabs = useMemo(
     () => (config?.tabs || []).filter((t) => t.visible !== 'N'),
     [config],
@@ -372,7 +376,7 @@ export default function DynamicEntityForm({
       {loadingRecord ? <div className="state entity-grid-status">Loading record…</div> : null}
 
       {!loadingRecord ? (
-        <form className="entity-form" onSubmit={handleSubmit} noValidate>
+        <form id={formId} className="entity-form" onSubmit={handleSubmit} noValidate>
           <div className="fields-grid">
             {(currentTab?.fields || [])
               .filter((f) => f.visible !== 'N')
@@ -405,6 +409,7 @@ export default function DynamicEntityForm({
           {error ? <div className="state error entity-form-status">{error}</div> : null}
           {status ? <div className="state entity-form-status">{status}</div> : null}
 
+          {dockActions ? null : (
           <footer className="form-actions">
             <button type="submit" className="btn primary" disabled={submitDisabled || saving}>
               {saving ? 'Saving…' : submitLabel}
@@ -420,8 +425,29 @@ export default function DynamicEntityForm({
               </button>
             ) : null}
           </footer>
+          )}
         </form>
       ) : null}
+      {dockActions && actionsTarget
+        ? createPortal(
+            <div className="form-actions is-docked">
+              {showReset ? (
+                <button type="button" className="btn ghost" onClick={handleReset} disabled={saving || loadingRecord}>
+                  Reset
+                </button>
+              ) : null}
+              <button
+                type="submit"
+                form={formId}
+                className="btn primary"
+                disabled={submitDisabled || saving || loadingRecord}
+              >
+                {saving ? 'Saving…' : submitLabel}
+              </button>
+            </div>,
+            actionsTarget,
+          )
+        : null}
       {confirmDialog}
     </section>
   )

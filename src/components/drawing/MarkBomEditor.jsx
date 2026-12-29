@@ -598,13 +598,19 @@ export default function MarkBomEditor({
         <span className="de-kind" title={`${spec.name} entry, from the selected line's UOM`}>
           UOM {uom}
         </span>
+        {imported ? (
+          <span className="de-imported" role="status">
+            Imported · not saved yet
+          </span>
+        ) : null}
         <button
           type="button"
           className={`btn primary${imported ? ' de-pulse' : ''}`}
+          title={imported ? 'Click Save to store the imported data' : undefined}
           onClick={handleSave}
           disabled={saving}
         >
-          {saving ? 'Saving…' : imported ? 'Imported Data (Click Save to Store)' : isNew ? 'Save' : 'Save changes'}
+          {saving ? 'Saving…' : isNew ? 'Save' : 'Save changes'}
         </button>
         <button type="button" className="btn ghost" onClick={goBack} disabled={saving}>
           {backLabel}

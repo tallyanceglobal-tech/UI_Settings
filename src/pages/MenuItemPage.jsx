@@ -193,10 +193,25 @@ export default function MenuItemPage({
     )
   }
 
+  // A menu without a screen set up yet (no ui_config for it): show Coming soon.
   return (
-    <section className="menu-item-page">
-      <h2>{item.uiName}</h2>
-      <p className="menu-item-empty">No records found.</p>
+    <section className="menu-item-page coming-soon" aria-labelledby="coming-soon-title">
+      <div className="coming-soon-card">
+        <span className="coming-soon-icon" aria-hidden="true">
+          <svg viewBox="0 0 24 24" width="30" height="30" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round">
+            <circle cx="12" cy="12" r="8.5" />
+            <path d="M12 7.5V12l3 2" />
+          </svg>
+        </span>
+        <p className="coming-soon-kicker">{item.uiName}</p>
+        <h2 id="coming-soon-title">Coming soon</h2>
+        <p className="coming-soon-text">
+          We are building this module. It will be available here in an upcoming update.
+        </p>
+        <button type="button" className="btn ghost" onClick={() => navigateHash('/home')}>
+          Back to Home
+        </button>
+      </div>
     </section>
   )
 }

@@ -794,3 +794,15 @@
 .de-toolbar.is-docked .de-toolbar-group {
   justify-content: flex-end;
 }
+
+/* Shown beside Save after an Excel import, until the data is saved */
+.de-imported {
+  padding: 0.2rem 0.6rem;
+  border: 1px solid #b7dfc6;
+  border-radius: 999px;
+  background: var(--success-soft);
+  color: var(--success);
+  font-size: 0.78rem;
+  font-weight: 600;
+  white-space: nowrap;
+}
