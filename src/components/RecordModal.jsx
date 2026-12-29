@@ -1,8 +1,8 @@
-export default function RecordModal({ title, onClose, children, wide = false }) {
+export default function RecordModal({ title, onClose, children, wide = false, extraWide = false, actionsRef = null }) {
   return (
     <div className="record-modal-backdrop" role="presentation" onMouseDown={onClose}>
       <div
-        className={`record-modal${wide ? ' is-wide' : ''}`}
+        className={`record-modal${wide ? ' is-wide' : ''}${extraWide ? ' is-extra-wide' : ''}`}
         role="dialog"
         aria-modal="true"
         aria-label={title}
@@ -10,9 +10,12 @@ export default function RecordModal({ title, onClose, children, wide = false }) 
       >
         <header className="record-modal-header">
           <h2>{title}</h2>
-          <button type="button" className="btn ghost" onClick={onClose}>
-            Close
-          </button>
+          <div className="record-modal-actions">
+            {actionsRef ? <div className="record-modal-slot" ref={actionsRef} /> : null}
+            <button type="button" className="btn ghost" onClick={onClose}>
+              Close
+            </button>
+          </div>
         </header>
         <div className="record-modal-body">{children}</div>
       </div>

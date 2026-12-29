@@ -4,6 +4,10 @@ import ActionMenu from '../components/ActionMenu.jsx'
 import DynamicEntityForm from '../components/DynamicEntityForm.jsx'
 import EntityRecordsGrid from '../components/EntityRecordsGrid.jsx'
 import RecordModal from '../components/RecordModal.jsx'
+import DrawingMarksList from '../components/drawing/DrawingMarksList.jsx'
+import MarkBomEditor from '../components/drawing/MarkBomEditor.jsx'
+import { useConfirm } from '../components/ConfirmDialog.jsx'
+import { parseAttributeJson } from '../plugins/calc/index.js'
 import { menuRecordPath, navigateHash } from '../hooks/useHashRoute.js'
 import {
   childEntities,
@@ -37,6 +41,13 @@ export default function WorkspacePage({
   const children = useMemo(() => childEntities(catalog, config), [catalog, config])
   const activeChild = findChild(children, sectionId)
   const scopeEntity = activeChild ? lineScopeEntity(activeChild, children) : null
+  const markBom =
+    Boolean(activeChild && scopeEntity) &&
+    String(parseAttributeJson(activeChild.attributeJson).layout || '').toUpperCase() === 'MARK_BOM'
+  // New drawing entry started before a line was chosen: the line is picked inside the entry header.
+  const newWithoutLine = markBom && lineId === 'new'
+  const markLineId = newWithoutLine ? '' : lineId
+  const markEditorOpen = markBom && (newWithoutLine || Boolean(lineId && (childIsNew || childRecordId)))
   const parentKey = entityApiKey(config)
 
   const [record, setRecord] = useState(null)
@@ -52,6 +63,17 @@ export default function WorkspacePage({
   const [popupSearch, setPopupSearch] = useState('')
   const [popupFormId, setPopupFormId] = useState(null)
   const [popupFormNew, setPopupFormNew] = useState(false)
+  const [rowsVersion, setRowsVersion] = useState(0)
+  // Drawing entry opened from a line's Actions popup: null = marks list, 'new' or a row id = the entry editor.
+  const [popupMark, setPopupMark] = useState(null)
+  const [popupDirty, setPopupDirty] = useState(false)
+  const [popupVersion, setPopupVersion] = useState(0)
+  const [popupLineRecord, setPopupLineRecord] = useState(null)
+  // Where the drawing entry toolbar is docked: the page header (top right) and the popup header.
+  const [headerSlot, setHeaderSlot] = useState(null)
+  const [popupSlot, setPopupSlot] = useState(null)
+  const [formDirty, setFormDirty] = useState(false)
+  const [confirm, confirmDialog] = useConfirm()
 
   const listPath = `/menu/${menuId}`
   const headerPath = menuRecordPath(menuId, recordId)
@@ -111,14 +133,16 @@ export default function WorkspacePage({
     return () => {
       cancelled = true
     }
-  }, [scopeEntity, recordId, config])
+  }, [scopeEntity, recordId, config, sectionId])
 
   useEffect(() => {
     if (!activeChild || !recordId) {
       setRows([])
       return undefined
     }
-    const showingGrid = scopeEntity ? Boolean(lineId) && !childIsNew && !childRecordId : !lineId
+    const showingGrid = scopeEntity
+      ? Boolean(lineId) && lineId !== 'new' && !childIsNew && !childRecordId
+      : !lineId
     if (!showingGrid) {
       setRows([])
       return undefined
@@ -150,7 +174,7 @@ export default function WorkspacePage({
     return () => {
       cancelled = true
     }
-  }, [activeChild, scopeEntity, recordId, lineId, childIsNew, childRecordId, config])
+  }, [activeChild, scopeEntity, recordId, lineId, childIsNew, childRecordId, config, rowsVersion])
 
   useEffect(() => {
     if (!popup?.entity || !popup.lineId) {
@@ -177,7 +201,51 @@ export default function WorkspacePage({
     return () => {
       cancelled = true
     }
-  }, [popup])
+  }, [popup, popupVersion])
+
+  // The line (with its UOM) for a popup opened from the line's own page, where the line list is not loaded.
+  useEffect(() => {
+    if (!popup?.lineConfig || !popup.lineId) {
+      setPopupLineRecord(null)
+      return undefined
+    }
+    if (rows.some((row) => recordKey(row, popup.lineConfig) === String(popup.lineId))) return undefined
+    let cancelled = false
+    fetchEntityRecord(entityApiKey(popup.lineConfig), popup.lineId, { force: true })
+      .then((data) => {
+        if (!cancelled) setPopupLineRecord(data || null)
+      })
+      .catch(() => {
+        if (!cancelled) setPopupLineRecord(null)
+      })
+    return () => {
+      cancelled = true
+    }
+  }, [popup, rows])
+
+  const popupMarkBom =
+    Boolean(popup?.entity) &&
+    String(parseAttributeJson(popup.entity.attributeJson).layout || '').toUpperCase() === 'MARK_BOM'
+
+  async function closePopup() {
+    if (
+      popupMark &&
+      popupDirty &&
+      !(await confirm({
+        title: 'Close without saving?',
+        message: 'You have unsaved changes in this entry. They will be lost.',
+        confirmLabel: 'Close',
+        danger: true,
+      }))
+    ) {
+      return
+    }
+    setPopup(null)
+    setPopupFormId(null)
+    setPopupFormNew(false)
+    setPopupMark(null)
+    setPopupDirty(false)
+  }
 
   const relatedForLines = activeChild && !scopeEntity ? relatedLineEntities(activeChild, children) : []
 
@@ -185,12 +253,17 @@ export default function WorkspacePage({
     return relatedLineEntities(lineConfig, children).map((entity) => ({
       id: String(entity.configEntityId),
       label: sectionLabel(entity),
-      onSelect: () =>
+      onSelect: () => {
+        setPopupMark(null)
+        setPopupDirty(false)
+        setPopupFormId(null)
+        setPopupFormNew(false)
         setPopup({
           entity,
           lineConfig,
           lineId: targetLineId,
-        }),
+        })
+      },
     }))
   }
 
@@ -198,13 +271,23 @@ export default function WorkspacePage({
     navigateHash(nextSection === 'main' ? headerPath : sectionPath(nextSection))
   }
 
-  function goBack() {
+  async function goBack() {
     if (popup) {
-      setPopup(null)
-      setPopupFormId(null)
-      setPopupFormNew(false)
+      closePopup()
       return
     }
+    if (
+      formDirty &&
+      !(await confirm({
+        title: 'Leave without saving?',
+        message: 'You have unsaved changes on this page. They will be lost.',
+        confirmLabel: 'Leave',
+        danger: true,
+      }))
+    ) {
+      return
+    }
+    setFormDirty(false)
     if (activeChild && scopeEntity && (childIsNew || childRecordId)) {
       navigateHash(sectionPath(String(activeChild.configEntityId), lineId))
       return
@@ -248,10 +331,22 @@ export default function WorkspacePage({
     }
   }, [activeChild, scopeEntity, lineId, config, recordId])
 
+  const selectedLine = useMemo(
+    () => scopeRows.find((row) => recordKey(row, scopeEntity) === String(lineId || '')) || null,
+    [scopeRows, scopeEntity, lineId],
+  )
+  const lineContext = useMemo(() => ({ parent: record }), [record])
+  const drawingContext = useMemo(() => ({ parent: record, line: selectedLine }), [record, selectedLine])
+  const popupContext = useMemo(() => {
+    if (!popup?.lineConfig) return { parent: record }
+    const line =
+      rows.find((row) => recordKey(row, popup.lineConfig) === String(popup.lineId)) ||
+      (popupLineRecord && recordKey(popupLineRecord, popup.lineConfig) === String(popup.lineId) ? popupLineRecord : null)
+    return { parent: record, line }
+  }, [popup, rows, record, popupLineRecord])
+
   if (loading) return <div className="state">Loading {moduleLabel(config)}…</div>
   if (error && !record) return <div className="state error">{error}</div>
-
-  const selectedLine = scopeRows.find((row) => recordKey(row, scopeEntity) === String(lineId || ''))
 
   return (
     <section className="workspace">
@@ -293,9 +388,12 @@ export default function WorkspacePage({
                 align="right"
               />
             ) : null}
-            <button type="button" className="btn ghost" onClick={goBack}>
-              Back
-            </button>
+            {markEditorOpen ? <div className="workspace-toolbar-slot" ref={setHeaderSlot} /> : null}
+            {markEditorOpen ? null : (
+              <button type="button" className="btn ghost" onClick={goBack}>
+                Back
+              </button>
+            )}
           </div>
         </header>
 
@@ -307,6 +405,7 @@ export default function WorkspacePage({
             config={config}
             recordId={recordId}
             embedded
+            onDirtyChange={setFormDirty}
             onSaved={async () => {
               const data = await fetchEntityRecord(parentKey, recordId, { force: true })
               setRecord(data)
@@ -361,7 +460,9 @@ export default function WorkspacePage({
               config={activeChild}
               recordId={lineId === 'new' ? '' : lineId}
               presetValues={linePreset}
+              context={lineContext}
               embedded
+              onDirtyChange={setFormDirty}
               onBack={() => navigateHash(sectionPath(String(activeChild.configEntityId)))}
               onSaved={() => navigateHash(sectionPath(String(activeChild.configEntityId)))}
             />
@@ -370,9 +471,25 @@ export default function WorkspacePage({
 
         {activeChild && scopeEntity ? (
           <div className="workspace-panel">
+            {markEditorOpen ? null : (
             <div className="workspace-panel-bar">
               <h2>{sectionLabel(activeChild)}</h2>
-              {lineId && !childIsNew && !childRecordId ? (
+              {markBom && !childIsNew && !childRecordId && !newWithoutLine ? (
+                <button
+                  type="button"
+                  className="btn primary"
+                  onClick={() =>
+                    navigateHash(
+                      lineId
+                        ? sectionPath(String(activeChild.configEntityId), lineId, 'new')
+                        : sectionPath(String(activeChild.configEntityId), 'new'),
+                    )
+                  }
+                >
+                  New {sectionLabel(activeChild)}
+                </button>
+              ) : null}
+              {lineId && !childIsNew && !childRecordId && !markBom ? (
                 <button
                   type="button"
                   className="btn primary"
@@ -382,8 +499,9 @@ export default function WorkspacePage({
                 </button>
               ) : null}
             </div>
+            )}
 
-            {!childIsNew && !childRecordId ? (
+            {!childIsNew && !childRecordId && !newWithoutLine ? (
               <label className="workspace-line-picker">
                 <span>{sectionLabel(scopeEntity)}</span>
                 <select
@@ -410,7 +528,44 @@ export default function WorkspacePage({
               </label>
             ) : null}
 
-            {lineId && !childIsNew && !childRecordId ? (
+            {markBom && lineId && !newWithoutLine && !childIsNew && !childRecordId ? (
+              <DrawingMarksList
+                config={activeChild}
+                line={selectedLine}
+                rows={rows}
+                loading={rowsLoading}
+                onOpen={(id) => navigateHash(sectionPath(String(activeChild.configEntityId), lineId, id))}
+                onChanged={() => setRowsVersion((v) => v + 1)}
+              />
+            ) : null}
+
+            {markEditorOpen ? (
+              <MarkBomEditor
+                key={`${activeChild.configEntityId}-${lineId}-${childIsNew ? 'new' : childRecordId}`}
+                config={activeChild}
+                orderId={recordId}
+                lineId={markLineId}
+                line={selectedLine}
+                lines={scopeRows}
+                lineConfig={scopeEntity}
+                lineField={linkFieldName(activeChild, scopeEntity)}
+                orderField={linkFieldName(activeChild, config)}
+                markRowId={childIsNew ? '' : childRecordId}
+                dockToolbar
+                toolbarTarget={headerSlot}
+                backLabel="Back"
+                onBack={() =>
+                  navigateHash(
+                    newWithoutLine
+                      ? sectionPath(String(activeChild.configEntityId))
+                      : sectionPath(String(activeChild.configEntityId), lineId),
+                  )
+                }
+                onSaved={() => setRowsVersion((v) => v + 1)}
+              />
+            ) : null}
+
+            {!markBom && lineId && !childIsNew && !childRecordId ? (
               rowsLoading ? (
                 <div className="state">Loading records…</div>
               ) : (
@@ -429,10 +584,13 @@ export default function WorkspacePage({
             ) : null}
 
             {!lineId && !childIsNew && !childRecordId ? (
-              <p className="workspace-empty">Select {sectionLabel(scopeEntity)} to view records.</p>
+              <p className="workspace-empty">
+                Select {sectionLabel(scopeEntity)} to view records
+                {markBom ? `, or click New ${sectionLabel(activeChild)} to enter one.` : '.'}
+              </p>
             ) : null}
 
-            {lineId && (childIsNew || childRecordId) ? (
+            {!markBom && lineId && (childIsNew || childRecordId) ? (
               <div>
                 <div className="workspace-panel-bar">
                   <p className="workspace-line-caption">
@@ -451,6 +609,7 @@ export default function WorkspacePage({
                   config={activeChild}
                   recordId={childIsNew ? '' : childRecordId}
                   presetValues={drawingPreset}
+                  context={drawingContext}
                   embedded
                   onSaved={() => navigateHash(sectionPath(String(activeChild.configEntityId), lineId))}
                 />
@@ -463,19 +622,54 @@ export default function WorkspacePage({
       {popup ? (
         <RecordModal
           wide
-          title={sectionLabel(popup.entity)}
-          onClose={() => {
-            setPopup(null)
-            setPopupFormId(null)
-            setPopupFormNew(false)
-          }}
+          extraWide={popupMarkBom}
+          title={
+            popupMarkBom && popupContext.line
+              ? `${sectionLabel(popup.entity)} · ${lineLabel(popupContext.line, popup.lineConfig)}`
+              : sectionLabel(popup.entity)
+          }
+          onClose={closePopup}
+          actionsRef={popupMarkBom && popupMark ? setPopupSlot : null}
         >
-          {popupFormNew || popupFormId ? (
+          {popupMarkBom && popupMark ? (
+            <MarkBomEditor
+              key={`popup-${popup.entity.configEntityId}-${popup.lineId}-${popupMark}`}
+              config={popup.entity}
+              orderId={recordId}
+              lineId={String(popup.lineId)}
+              line={popupContext.line}
+              lineField={linkFieldName(popup.entity, popup.lineConfig)}
+              orderField={linkFieldName(popup.entity, config)}
+              markRowId={popupMark === 'new' ? '' : popupMark}
+              onDirtyChange={setPopupDirty}
+              dockToolbar
+              toolbarTarget={popupSlot}
+              onBack={() => {
+                setPopupMark(null)
+                setPopupDirty(false)
+              }}
+              onSaved={() => setPopupVersion((v) => v + 1)}
+            />
+          ) : popupMarkBom ? (
+            <div className="workspace-popup-marks">
+              <DrawingMarksList
+                config={popup.entity}
+                line={popupContext.line}
+                rows={popupRows}
+                loading={false}
+                newLabel={`Add ${sectionLabel(popup.entity)}`}
+                onNew={() => setPopupMark('new')}
+                onOpen={(id) => setPopupMark(String(id))}
+                onChanged={() => setPopupVersion((v) => v + 1)}
+              />
+            </div>
+          ) : popupFormNew || popupFormId ? (
             <DynamicEntityForm
               key={`${popup.entity.configEntityId}-${popupFormNew ? 'new' : popupFormId}`}
               config={popup.entity}
               recordId={popupFormNew ? '' : popupFormId}
               presetValues={popupPreset}
+              context={popupContext}
               embedded
               onSaved={() => {
                 setPopupFormId(null)
@@ -504,6 +698,7 @@ export default function WorkspacePage({
           )}
         </RecordModal>
       ) : null}
+      {confirmDialog}
     </section>
   )
 }

@@ -25,6 +25,12 @@ function inputTypeFor(field) {
   }
 }
 
+function isNumberField(field) {
+  const type = String(field?.fieldType || '').toUpperCase()
+  const dataType = String(field?.dataType || '').toUpperCase()
+  return type === 'NUMBER' || type === 'NUMERIC_TEXT_BOX' || dataType === 'NUMBER' || dataType === 'NUMERIC'
+}
+
 function isLovDropdown(field) {
   if (!field?.lovApi) return false
   const type = String(field.lovType || '').toLowerCase()
@@ -90,6 +96,7 @@ export default function DynamicField({
   onChange,
   variant = 'default',
   editing = false,
+  readOnly = false,
 }) {
   const passwordField = isPasswordField(field)
   const [passwordVisible, setPasswordVisible] = useState(false)
@@ -119,7 +126,7 @@ export default function DynamicField({
       id={id}
       name={field.javaName || id}
       value={value ?? ''}
-      onChange={(next) => onChange(field.javaName, next)}
+      onChange={(next, option) => onChange(field.javaName, next, option)}
       lovApi={field.lovApi}
       lovKey={field.lovKey || 'lookupCode'}
       lovValue={field.lovValue || 'meaning'}
@@ -159,11 +166,14 @@ export default function DynamicField({
       value={value ?? ''}
       onChange={(e) => onChange(field.javaName, e.target.value)}
       required={required}
-      className="field-control"
+      className={`field-control${readOnly ? ' is-computed' : ''}`}
+      readOnly={readOnly}
+      tabIndex={readOnly ? -1 : undefined}
+      title={readOnly ? 'Calculated automatically' : undefined}
       placeholder={passwordField && editing ? 'Leave blank to keep current password' : label}
       type={inputType}
       maxLength={maxLength}
-      inputMode={isPhoneField(field) ? 'numeric' : undefined}
+      inputMode={isPhoneField(field) ? 'numeric' : isNumberField(field) ? 'decimal' : undefined}
       autoComplete={
         passwordField
           ? isLogin

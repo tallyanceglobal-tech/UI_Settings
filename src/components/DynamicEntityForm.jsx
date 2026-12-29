@@ -1,10 +1,13 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import {
   createEntityRecord,
   entityApiKey,
   fetchEntityRecord,
   updateEntityRecord,
 } from '../api.js'
+import { calculatorFor, lovFillFor } from '../plugins/calc/index.js'
+import { pick } from '../plugins/lov/index.js'
+import { useConfirm } from './ConfirmDialog.jsx'
 import DynamicField from './DynamicField.jsx'
 import {
   isBooleanField,
@@ -92,11 +95,27 @@ export default function DynamicEntityForm({
   onSaved,
   presetValues = null,
   embedded = false,
+  context = null,
+  onDirtyChange,
 }) {
   const tabs = useMemo(
     () => (config?.tabs || []).filter((t) => t.visible !== 'N'),
     [config],
   )
+  const fieldsByName = useMemo(() => {
+    const map = new Map()
+    for (const tab of config?.tabs || []) {
+      for (const field of tab.fields || []) {
+        if (field?.javaName) map.set(field.javaName, field)
+      }
+    }
+    return map
+  }, [config])
+  const calc = useMemo(() => calculatorFor(config), [config])
+  const computedFields = useMemo(() => new Set(calc?.computed || []), [calc])
+  const calcDataRef = useRef(null)
+  const contextRef = useRef(context)
+  contextRef.current = context
 
   const [activeTab, setActiveTab] = useState(tabs[0]?.tabName || '')
   const [values, setValues] = useState(() => ({ ...(initialValues || {}), ...(presetValues || {}) }))
@@ -105,19 +124,67 @@ export default function DynamicEntityForm({
   const [loadingRecord, setLoadingRecord] = useState(Boolean(recordId))
   const [status, setStatus] = useState('')
   const [error, setError] = useState('')
+  const [dirty, setDirty] = useState(false)
+  const [confirm, confirmDialog] = useConfirm()
+  const onDirtyChangeRef = useRef(onDirtyChange)
+  onDirtyChangeRef.current = onDirtyChange
 
   const isLogin = variant === 'login'
   const entityKey = entityApiKey(config)
   const editing = Boolean(selectedId)
   const presetKey = JSON.stringify(presetValues || null)
+  const loadKey = calc?.loadKey ? calc.loadKey(values) : ''
+
+  function withCalc(nextValues, changed = null) {
+    if (!calc) return nextValues
+    const patch = calc.compute(nextValues, {
+      context: contextRef.current,
+      data: calcDataRef.current,
+      changed,
+      recordId: selectedId,
+    })
+    return { ...nextValues, ...patch }
+  }
 
   useEffect(() => {
     setActiveTab(tabs[0]?.tabName || '')
-    setValues({ ...(initialValues || {}), ...(presetValues || {}) })
+    const start = { ...(initialValues || {}), ...(presetValues || {}) }
+    setValues(recordId ? start : withCalc(start))
     setSelectedId(recordId ? String(recordId) : '')
     setStatus('')
     setError('')
+    setDirty(false)
   }, [config?.configEntityId, tabs, initialValues, recordId, presetKey])
+
+  useEffect(() => {
+    if (!isLogin) onDirtyChangeRef.current?.(dirty)
+  }, [dirty, isLogin])
+
+  useEffect(() => () => onDirtyChangeRef.current?.(false), [])
+
+  useEffect(() => {
+    if (!calc || recordId) return
+    setValues((prev) => withCalc(prev))
+  }, [context])
+
+  useEffect(() => {
+    if (!calc?.load || !loadKey) {
+      calcDataRef.current = null
+      return undefined
+    }
+    let cancelled = false
+    calc
+      .load(values, { config, context: contextRef.current })
+      .then((data) => {
+        if (!cancelled) calcDataRef.current = data
+      })
+      .catch(() => {
+        if (!cancelled) calcDataRef.current = null
+      })
+    return () => {
+      cancelled = true
+    }
+  }, [calc, loadKey, config])
 
   useEffect(() => {
     if (isLogin || !entityKey || !recordId) {
@@ -152,11 +219,44 @@ export default function DynamicEntityForm({
   const currentTab = tabs.find((t) => t.tabName === activeTab) || tabs[0]
   const showTabBar = !isLogin && tabs.length > 1
 
-  function handleChange(javaName, next) {
-    setValues((prev) => ({ ...prev, [javaName]: next }))
+  function handleChange(javaName, next, option) {
+    setDirty(true)
+    setValues((prev) => {
+      const nextValues = { ...prev, [javaName]: next }
+      const fill = option !== undefined ? lovFillFor(fieldsByName.get(javaName)) : null
+      if (fill) {
+        for (const [target, source] of Object.entries(fill)) {
+          const filled = option ? pick(option.raw, source) : undefined
+          nextValues[target] = filled ?? ''
+        }
+      }
+      return withCalc(nextValues, javaName)
+    })
+  }
+
+  async function confirmDiscard(title) {
+    if (!dirty || isLogin) return true
+    return confirm({
+      title,
+      message: 'You have unsaved changes in this form. They will be lost.',
+      confirmLabel: 'Discard changes',
+      danger: true,
+    })
+  }
+
+  async function handleReset() {
+    if (!(await confirmDiscard('Discard your changes?'))) return
+    await reloadRecord()
+  }
+
+  async function handleBack() {
+    if (!(await confirmDiscard('Leave without saving?'))) return
+    setDirty(false)
+    onBack?.()
   }
 
   async function reloadRecord() {
+    setDirty(false)
     if (!selectedId) {
       setValues({})
       setStatus('')
@@ -192,9 +292,31 @@ export default function DynamicEntityForm({
         ? await updateEntityRecord(entityKey, selectedId, body)
         : await createEntityRecord(entityKey, body)
       const nextId = recordIdOf(saved, config)
+      let savedStatus = selectedId ? 'Record updated.' : 'Record saved.'
+      if (calc?.afterSave) {
+        try {
+          await calc.afterSave(saved || body, {
+            config,
+            context: contextRef.current,
+            data: calcDataRef.current,
+            recordId: nextId,
+          })
+        } catch {
+          savedStatus = `${savedStatus} Some related rows could not be updated. Please open them and save again.`
+        }
+      }
+      if (calc?.load) {
+        calc
+          .load(saved || body, { config, context: contextRef.current })
+          .then((data) => {
+            calcDataRef.current = data
+          })
+          .catch(() => {})
+      }
       setSelectedId(nextId)
       setValues(valuesFromRecord(config, saved || body))
-      setStatus(selectedId ? 'Record updated.' : 'Record saved.')
+      setDirty(false)
+      setStatus(savedStatus)
       onSaved?.(nextId, saved)
     } catch (err) {
       setError(friendlyFormError(err, config, 'Please check the form and try again.'))
@@ -218,7 +340,7 @@ export default function DynamicEntityForm({
                 : `Add ${moduleLabel(config)}`}
           </h1>
           {!isLogin && typeof onBack === 'function' ? (
-            <button type="button" className="btn ghost" onClick={onBack}>
+            <button type="button" className="btn ghost" onClick={handleBack}>
               Back
             </button>
           ) : null}
@@ -264,6 +386,7 @@ export default function DynamicEntityForm({
                   onChange={handleChange}
                   variant={isLogin ? 'login' : 'default'}
                   editing={editing}
+                  readOnly={computedFields.has(field.javaName)}
                 />
               ))}
           </div>
@@ -287,18 +410,19 @@ export default function DynamicEntityForm({
               {saving ? 'Saving…' : submitLabel}
             </button>
             {showReset ? (
-              <button type="button" className="btn ghost" onClick={() => reloadRecord()}>
+              <button type="button" className="btn ghost" onClick={handleReset}>
                 Reset
               </button>
             ) : null}
             {!isLogin && typeof onBack === 'function' ? (
-              <button type="button" className="btn ghost" onClick={onBack}>
+              <button type="button" className="btn ghost" onClick={handleBack}>
                 Back
               </button>
             ) : null}
           </footer>
         </form>
       ) : null}
+      {confirmDialog}
     </section>
   )
 }

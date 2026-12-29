@@ -1,49 +1,78 @@
 :root {
-  /* Surfaces */
-  --bg: #eef2f7;
-  --bg-deep: #e4eaf2;
+  /* Type — Microsoft Fluent stack (Segoe UI on Windows, native UI font elsewhere) */
+  --font: 'Segoe UI Variable Text', 'Segoe UI', -apple-system, BlinkMacSystemFont, Roboto,
+    'Helvetica Neue', Arial, sans-serif;
+  --font-display: 'Segoe UI Variable Display', 'Segoe UI', -apple-system, BlinkMacSystemFont,
+    Roboto, 'Helvetica Neue', Arial, sans-serif;
+
+  /* Neutral surfaces */
+  --bg: #f5f6f8;
+  --bg-deep: #eef0f3;
   --panel: #ffffff;
+  --subtle: #fafafa;
+  --hover: #f3f4f6;
+  --pressed: #eceef1;
 
   /* Text */
-  --ink: #1e2d3d;
-  --muted: #6a7c90;
+  --ink: #1b1f24;
+  --ink-2: #424852;
+  --muted: #6b7280;
+  --placeholder: #8b929c;
 
-  /* Lines & elevation */
-  --line: #d5dee9;
-  --shadow: 0 12px 30px rgba(30, 55, 95, 0.08);
-  --shadow-lg: 0 22px 50px rgba(20, 40, 75, 0.16);
+  /* Strokes */
+  --line: #e3e6ea;
+  --line-strong: #d1d5db;
+  --line-accessible: #6b7280;
 
-  /* Brand — lightened Tallyance blue + soft orange */
-  --brand: #2d5fad;
-  --brand-dark: #234b8c;
-  --brand-mid: #4a7bc4;
-  --brand-soft: #e9f0fa;
-  --brand-accent: #e8923a;
+  /* Brand — Tallyance blue with orange accent */
+  --brand: #1f5bb5;
+  --brand-dark: #194b96;
+  --brand-pressed: #143c78;
+  --brand-mid: #3b74c9;
+  --brand-soft: #edf3fc;
+  --brand-soft-2: #dce8f8;
+  --brand-accent: #f08a24;
   --brand-accent-soft: #fff4e8;
 
-  /* Shell */
-  --side-top: #1c3d6e;
-  --side-bottom: #152f56;
-  --side-text: #eef3fa;
-  --side-muted: rgba(238, 243, 250, 0.58);
-  --side-hover: rgba(255, 255, 255, 0.08);
-  --side-active: rgba(232, 146, 58, 0.2);
+  /* Navigation */
+  --side-top: #ffffff;
+  --side-bottom: #ffffff;
+  --side-text: #2b3038;
+  --side-muted: #6b7280;
+  --side-hover: #f1f3f6;
+  --side-active: #eaf1fb;
 
-  --danger: #c45c5c;
-  --radius: 0.85rem;
-  --radius-sm: 0.55rem;
+  /* Status */
+  --danger: #c4314b;
+  --danger-soft: #fdf3f4;
+  --success: #107c41;
+  --success-soft: #f1faf4;
 
-  font-family: 'IBM Plex Sans', 'DM Sans', system-ui, sans-serif;
-  line-height: 1.45;
+  /* Shape & elevation (Fluent ramps) */
+  --radius: 8px;
+  --radius-sm: 4px;
+  --radius-lg: 12px;
+  --shadow-2: 0 0 2px rgba(0, 0, 0, 0.12), 0 1px 2px rgba(0, 0, 0, 0.14);
+  --shadow: 0 0 2px rgba(0, 0, 0, 0.1), 0 2px 4px rgba(0, 0, 0, 0.1);
+  --shadow-8: 0 0 2px rgba(0, 0, 0, 0.12), 0 4px 8px rgba(0, 0, 0, 0.14);
+  --shadow-lg: 0 0 8px rgba(0, 0, 0, 0.12), 0 14px 28px rgba(0, 0, 0, 0.16);
+  --focus-ring: 0 0 0 2px #fff, 0 0 0 4px var(--brand);
+
+  /* Sizing */
+  --control-h: 32px;
+  --control-h-lg: 40px;
+  --topbar-h: 56px;
+
+  font-family: var(--font);
+  font-size: 14px;
+  line-height: 1.43;
   font-weight: 400;
   color: var(--ink);
-  background:
-    radial-gradient(1000px 480px at 6% -6%, #d9e5f5 0%, transparent 55%),
-    radial-gradient(860px 420px at 100% 0%, #f0e9df 0%, transparent 50%),
-    linear-gradient(180deg, var(--bg) 0%, var(--bg-deep) 100%);
+  background: var(--bg);
   font-synthesis: none;
   text-rendering: optimizeLegibility;
   -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
 }
 
 * {
@@ -67,9 +96,28 @@ input,
 textarea,
 select {
   font: inherit;
+  color: inherit;
+}
+
+:focus-visible {
+  outline: 2px solid var(--brand);
+  outline-offset: 2px;
+}
+
+::selection {
+  background: var(--brand-soft-2);
 }
 
 code {
   font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
   font-size: 0.85em;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.001ms !important;
+    transition-duration: 0.001ms !important;
+  }
 }

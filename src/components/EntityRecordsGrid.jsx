@@ -1,3 +1,4 @@
+import { parseAttributeJson } from '../plugins/calc/index.js'
 import { isBooleanField, isDateField, isDisabledField, isPasswordField, toBoolean, toDateInputValue } from '../utils/fieldTypes.js'
 
 export function gridColumns(config, { firstTabOnly = false } = {}) {
@@ -14,6 +15,20 @@ export function gridColumns(config, { firstTabOnly = false } = {}) {
     )
     .slice()
     .sort((a, b) => Number(a.fieldSeqNo || 0) - Number(b.fieldSeqNo || 0))
+}
+
+/**
+ * Columns shown in a records grid. The entity's attribute_json can list them:
+ * {"gridColumns": ["orderNumber", "status", ...]} shows only those fields, in that order.
+ * Without the list every visible field is shown. The form keeps all fields either way.
+ */
+export function displayColumns(config, options) {
+  const columns = gridColumns(config, options)
+  const wanted = parseAttributeJson(config?.attributeJson).gridColumns
+  if (!Array.isArray(wanted) || wanted.length === 0) return columns
+  const byName = new Map(columns.map((field) => [String(field.javaName).toLowerCase(), field]))
+  const picked = wanted.map((name) => byName.get(String(name).toLowerCase())).filter(Boolean)
+  return picked.length ? picked : columns
 }
 
 export function formatGridValue(record, field) {
@@ -45,7 +60,7 @@ function linkField(columns) {
 function recordMatches(record, config, query) {
   if (!query) return true
   if (String(record?.id ?? '').toLowerCase().includes(query)) return true
-  return gridColumns(config).some((field) => formatGridValue(record, field).toLowerCase().includes(query))
+  return displayColumns(config).some((field) => formatGridValue(record, field).toLowerCase().includes(query))
 }
 
 export default function EntityRecordsGrid({
@@ -65,7 +80,7 @@ export default function EntityRecordsGrid({
   checkedId = '',
   onCheck,
 }) {
-  const columns = gridColumns(config, { firstTabOnly })
+  const columns = displayColumns(config, { firstTabOnly })
   const openField = linkField(columns)
   const query = String(search || '')
     .trim()

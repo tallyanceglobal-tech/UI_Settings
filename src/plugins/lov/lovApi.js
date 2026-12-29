@@ -96,7 +96,7 @@ export async function fetchLovPage(
   }
 }
 
-function pick(obj, key) {
+export function pick(obj, key) {
   if (!obj || !key) return undefined
   if (Object.prototype.hasOwnProperty.call(obj, key)) return obj[key]
   const normalized = String(key).replace(/_/g, '').toLowerCase()

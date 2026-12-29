@@ -186,6 +186,70 @@ export async function updateEntityRecord(entityKey, id, body) {
   return saved
 }
 
+/** Absolute URL on the API server for a path such as /api/external/v1/files/x. */
+export function apiUrl(path) {
+  const text = String(path || '')
+  if (/^https?:/i.test(text)) return text
+  const origin = new URL(API_BASE, window.location.origin).origin
+  return new URL(text.startsWith('/') ? text : `/${text}`, origin).toString()
+}
+
+export async function deleteEntityRecord(entityKey, id) {
+  const res = await apiFetch(
+    `${apiRoot()}/entities/${encodeURIComponent(entityKey)}/${encodeURIComponent(id)}`,
+    { method: 'DELETE' },
+  )
+  if (!res.ok) {
+    const body = await res.json().catch(() => ({}))
+    throw new Error(extractApiMessage(body, 'Unable to delete. Please try again.'))
+  }
+  clearEntityRecordsCache(entityKey)
+}
+
+/**
+ * Save many rows in one transaction: { create: [...], update: [{ id, ... }], delete: [ids], clearBlank }.
+ * All rows are saved or none.
+ */
+export async function bulkSaveEntityRecords(entityKey, body) {
+  const result = await readJson(
+    await apiFetch(`${apiRoot()}/entities/${encodeURIComponent(entityKey)}/bulk`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body),
+    }),
+  )
+  clearEntityRecordsCache(entityKey)
+  return result
+}
+
+/** Upload one file; returns { fileName, originalFileName, fileType, size, fileUrl }. */
+export async function uploadFile(file) {
+  const form = new FormData()
+  form.append('file', file)
+  return readJson(await apiFetch(`${apiRoot()}/files`, { method: 'POST', body: form }))
+}
+
+/** Download a stored file with the user's login and save it under its original name. */
+export async function downloadFile(fileUrl, fileName) {
+  const res = await apiFetch(apiUrl(fileUrl), { headers: { Accept: '*/*' } })
+  if (!res.ok) {
+    const body = await res.json().catch(() => ({}))
+    throw new Error(extractApiMessage(body, 'Unable to download the file.'))
+  }
+  saveBlob(await res.blob(), fileName || 'file')
+}
+
+export function saveBlob(blob, fileName) {
+  const url = URL.createObjectURL(blob)
+  const link = document.createElement('a')
+  link.href = url
+  link.download = fileName
+  document.body.appendChild(link)
+  link.click()
+  link.remove()
+  setTimeout(() => URL.revokeObjectURL(url), 1000)
+}
+
 const uiConfigRequests = new Map()
 
 export function clearUiConfigCache() {

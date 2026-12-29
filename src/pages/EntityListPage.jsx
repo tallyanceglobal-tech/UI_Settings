@@ -64,6 +64,7 @@ export default function EntityListPage({ config, menuId, firstTabOnly = false })
           search={search}
           onSearchChange={setSearch}
           onAdd={openAdd}
+          addLabel={`Add ${moduleLabel(config)}`}
           onOpen={openRecord}
           firstTabOnly={firstTabOnly}
         />

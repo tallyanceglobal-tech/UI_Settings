@@ -5,5 +5,6 @@ export {
   resolvePageSize,
   resolveInitialPage,
   lovApiSupportsSearch,
+  pick,
   DEFAULT_PAGE_SIZE,
 } from './lovApi.js'
