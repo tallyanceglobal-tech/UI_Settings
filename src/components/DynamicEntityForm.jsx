@@ -13,6 +13,7 @@ import DynamicField from './DynamicField.jsx'
 import {
   isBooleanField,
   isDateField,
+  fieldDefaultValue,
   isDisabledField,
   isPasswordField,
   toBoolean,
@@ -28,6 +29,18 @@ function visibleFields(config) {
     .filter((tab) => tab.visible !== 'N')
     .flatMap((tab) => tab.fields || [])
     .filter((field) => field.visible !== 'N' && field.fieldType !== 'HIDDEN' && !isDisabledField(field))
+}
+
+function applyFieldDefaults(config, values) {
+  const next = { ...(values || {}) }
+  for (const field of visibleFields(config)) {
+    if (!field.javaName) continue
+    const current = next[field.javaName]
+    if (current != null && String(current).trim() !== '') continue
+    const fallback = fieldDefaultValue(field)
+    if (fallback != null) next[field.javaName] = fallback
+  }
+  return next
 }
 
 function recordIdOf(record, config) {
@@ -123,7 +136,9 @@ export default function DynamicEntityForm({
   contextRef.current = context
 
   const [activeTab, setActiveTab] = useState(tabs[0]?.tabName || '')
-  const [values, setValues] = useState(() => ({ ...(initialValues || {}), ...(presetValues || {}) }))
+  const [values, setValues] = useState(() =>
+    applyFieldDefaults(config, { ...(initialValues || {}), ...(presetValues || {}) }),
+  )
   const [selectedId, setSelectedId] = useState(recordId ? String(recordId) : '')
   const [saving, setSaving] = useState(false)
   const [loadingRecord, setLoadingRecord] = useState(Boolean(recordId))
@@ -154,7 +169,7 @@ export default function DynamicEntityForm({
   useEffect(() => {
     setActiveTab(tabs[0]?.tabName || '')
     const start = { ...(initialValues || {}), ...(presetValues || {}) }
-    setValues(recordId ? start : withCalc(start))
+    setValues(recordId ? start : withCalc(applyFieldDefaults(config, start)))
     setSelectedId(recordId ? String(recordId) : '')
     setStatus('')
     setError('')
@@ -266,7 +281,7 @@ export default function DynamicEntityForm({
   async function reloadRecord() {
     setDirty(false)
     if (!selectedId) {
-      setValues({})
+      setValues(applyFieldDefaults(config, { ...(presetValues || {}) }))
       setStatus('')
       setError('')
       return

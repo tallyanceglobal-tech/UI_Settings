@@ -39,6 +39,37 @@ export function isDisabledField(field) {
   return field?.systemRestrict === 'Y' || fieldType === 'HIDDEN'
 }
 
+function parseFieldAttributeJson(field) {
+  const value = field?.attributeJson
+  if (!value) return {}
+  if (typeof value === 'object') return value
+  try {
+    const parsed = JSON.parse(value)
+    return parsed && typeof parsed === 'object' ? parsed : {}
+  } catch {
+    return {}
+  }
+}
+
+function flagYes(value) {
+  return value === true || String(value || '').trim().toUpperCase() === 'Y'
+}
+
+/** Visible on the form, but the user cannot change it. Comes from ui-config. */
+export function isReadOnlyField(field) {
+  if (flagYes(field?.disabled)) return true
+  return flagYes(parseFieldAttributeJson(field).disabled)
+}
+
+export function fieldDefaultValue(field) {
+  if (field?.defaultValue != null && String(field.defaultValue).trim() !== '') {
+    return field.defaultValue
+  }
+  const value = parseFieldAttributeJson(field).defaultValue
+  if (value == null || String(value).trim() === '') return null
+  return value
+}
+
 export function isRequiredField(field) {
   return field?.required === 'Y' || field?.isMandatory === 'Y'
 }

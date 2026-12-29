@@ -8,6 +8,7 @@ import {
 import {
   isBooleanField,
   isDisabledField,
+  isReadOnlyField,
   isEmailField,
   isPasswordField,
   isPhoneField,
@@ -130,6 +131,7 @@ export default function DynamicField({
   const dependency = dependencyState(field, formValues)
   const lovApi = buildDependentLovApi(field.lovApi, field, formValues)
   const waitingForParent = dependency.dependent && !dependency.ready
+  const locked = readOnly || isReadOnlyField(field)
   const lovPlaceholder = waitingForParent
     ? missingParentPrompt(field, formFields, formValues)
     : String(field.lovType || '').toLowerCase() === 'search'
@@ -148,7 +150,7 @@ export default function DynamicField({
       mode={String(field.lovType || 'dropdown').toLowerCase()}
       placeholder={lovPlaceholder}
       required={required}
-      disabled={waitingForParent}
+      disabled={waitingForParent || locked}
       autoSelectSingle={dependency.dependent}
     />
   ) : booleanField ? (
@@ -158,6 +160,7 @@ export default function DynamicField({
       type="checkbox"
       className="field-checkbox"
       checked={toBoolean(value)}
+      disabled={locked}
       onChange={(e) => onChange(field.javaName, e.target.checked)}
     />
   ) : type === 'TEXT_AREA' ? (
@@ -171,6 +174,8 @@ export default function DynamicField({
       placeholder={label}
       maxLength={maxLength}
       rows={3}
+      readOnly={locked}
+      disabled={locked}
     />
   ) : (
     <input
@@ -179,10 +184,11 @@ export default function DynamicField({
       value={value ?? ''}
       onChange={(e) => onChange(field.javaName, e.target.value)}
       required={required}
-      className={`field-control${readOnly ? ' is-computed' : ''}`}
-      readOnly={readOnly}
-      tabIndex={readOnly ? -1 : undefined}
-      title={readOnly ? 'Calculated automatically' : undefined}
+      className={`field-control${locked ? ' is-computed' : ''}`}
+      readOnly={locked}
+      disabled={locked}
+      tabIndex={locked ? -1 : undefined}
+      title={readOnly ? 'Calculated automatically' : locked ? 'Set automatically' : undefined}
       placeholder={passwordField && editing ? 'Leave blank to keep current password' : label}
       type={inputType}
       maxLength={maxLength}
