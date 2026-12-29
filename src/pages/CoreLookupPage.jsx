@@ -16,8 +16,8 @@ import {
   isEnabledFlag,
 } from '../utils/coreLookup.js'
 import { friendlyErrorMessage } from '../utils/friendlyError.js'
-import './CoreLookupPage.css'
 import './WorkspacePage.css'
+import './CoreLookupPage.css'
 
 const EMPTY_FORM = {
   lookupCode: '',

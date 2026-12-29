@@ -47,10 +47,22 @@
   accent-color: #2f9e6b;
 }
 
-.record-modal.is-lookup-dialog {
-  width: min(1280px, 96vw);
-  min-height: min(84vh, 920px);
-  max-height: 94vh;
+.record-modal-backdrop:has(.record-modal.is-lookup-dialog) {
+  padding: 0.75rem;
+  align-items: stretch;
+  justify-items: center;
+}
+
+.record-modal-backdrop:has(.record-modal.is-lookup-type-dialog) {
+  padding: 0.75rem;
+}
+
+.record-modal.is-lookup-dialog,
+.record-modal.is-extra-wide.is-lookup-dialog {
+  width: min(1280px, calc(100vw - 1.5rem));
+  height: calc(100vh - 1.5rem);
+  max-height: calc(100vh - 1.5rem);
+  min-height: 0;
   display: flex;
   flex-direction: column;
   overflow: hidden;
@@ -71,6 +83,21 @@
 .record-modal.is-lookup-dialog .fields-grid {
   flex: 1 1 auto;
   align-content: start;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.4rem 1.25rem;
+  padding-bottom: 0.35rem;
+}
+
+.record-modal.is-lookup-dialog .field {
+  gap: 0.15rem;
+}
+
+.record-modal.is-lookup-dialog .field-control {
+  min-height: 2rem;
+}
+
+.record-modal.is-lookup-dialog .entity-form {
+  padding: 0.75rem 1.1rem 0.6rem;
 }
 
 .record-modal.is-lookup-dialog .form-actions,
@@ -83,6 +110,16 @@
 }
 
 .record-modal.is-lookup-type-dialog {
-  width: min(760px, 94vw);
-  max-height: 90vh;
+  width: min(760px, calc(100vw - 1.5rem));
+  height: auto;
+  max-height: calc(100vh - 1.5rem);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.record-modal.is-lookup-type-dialog .record-modal-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: auto;
 }

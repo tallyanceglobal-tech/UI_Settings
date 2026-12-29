@@ -1,5 +1,7 @@
+import { createPortal } from 'react-dom'
+
 export default function RecordModal({ title, onClose, children, wide = false, extraWide = false, className = '', actionsRef = null }) {
-  return (
+  return createPortal(
     <div className="record-modal-backdrop" role="presentation" onMouseDown={onClose}>
       <div
         className={`record-modal${wide ? ' is-wide' : ''}${extraWide ? ' is-extra-wide' : ''}${className ? ` ${className}` : ''}`}
@@ -19,6 +21,7 @@ export default function RecordModal({ title, onClose, children, wide = false, ex
         </header>
         <div className="record-modal-body">{children}</div>
       </div>
-    </div>
+    </div>,
+    document.body,
   )
 }
