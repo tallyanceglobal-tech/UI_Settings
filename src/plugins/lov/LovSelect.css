@@ -227,3 +227,26 @@
   padding: 0.45rem 0.7rem;
   font-size: 0.78rem;
 }
+
+/* Floating list: drawn on top of every card, tab panel and scroll area. */
+.lov-panel.is-floating {
+  position: fixed;
+  right: auto;
+  z-index: 70;
+  min-width: 180px;
+}
+
+.lov-panel.is-floating.is-up {
+  animation-name: lov-in-up;
+}
+
+@keyframes lov-in-up {
+  from {
+    opacity: 0;
+    transform: translateY(3px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}

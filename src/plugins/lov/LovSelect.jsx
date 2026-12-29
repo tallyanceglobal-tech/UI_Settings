@@ -1,4 +1,5 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
 import {
   DEFAULT_PAGE_SIZE,
   fetchLovPage,
@@ -41,6 +42,8 @@ export default function LovSelect({
   const [error, setError] = useState('')
   const [selectedLabel, setSelectedLabel] = useState('')
   const rootRef = useRef(null)
+  const panelRef = useRef(null)
+  const [panelPos, setPanelPos] = useState(null)
   const loadingRef = useRef(false)
   const bootstrappedRef = useRef(false)
   const defaultLoadedRef = useRef(false)
@@ -50,7 +53,7 @@ export default function LovSelect({
 
   useEffect(() => {
     function onDocClick(e) {
-      if (!rootRef.current?.contains(e.target)) {
+      if (!rootRef.current?.contains(e.target) && !panelRef.current?.contains(e.target)) {
         setOpen(false)
         if (isSearch && !value) setSearch('')
         if (isSearch && value && displayLabel) setSearch(displayLabel)
@@ -59,6 +62,41 @@ export default function LovSelect({
     document.addEventListener('mousedown', onDocClick)
     return () => document.removeEventListener('mousedown', onDocClick)
   }, [isSearch, value, displayLabel])
+
+  // The list floats above the page (portal + fixed position) so cards and scroll areas never cut it off.
+  useLayoutEffect(() => {
+    if (!open) {
+      setPanelPos(null)
+      return undefined
+    }
+    function place() {
+      const root = rootRef.current
+      if (!root) return
+      const rect = root.getBoundingClientRect()
+      const gap = 4
+      const margin = 8
+      const wanted = 300
+      const below = window.innerHeight - rect.bottom - gap - margin
+      const above = rect.top - gap - margin
+      const up = below < Math.min(wanted, 200) && above > below
+      const room = Math.max(120, up ? above : below)
+      setPanelPos({
+        left: rect.left,
+        width: rect.width,
+        top: up ? 'auto' : rect.bottom + gap,
+        bottom: up ? window.innerHeight - rect.top + gap : 'auto',
+        listMax: Math.min(240, room - 40),
+        up,
+      })
+    }
+    place()
+    window.addEventListener('resize', place)
+    window.addEventListener('scroll', place, true)
+    return () => {
+      window.removeEventListener('resize', place)
+      window.removeEventListener('scroll', place, true)
+    }
+  }, [open])
 
   useEffect(() => {
     if (!value || !lovApi || bootstrappedRef.current) return
@@ -279,8 +317,17 @@ export default function LovSelect({
         <input tabIndex={-1} className="lov-required-mirror" value={value || ''} required readOnly />
       ) : null}
 
-      {open ? (
-        <div className="lov-panel">
+      {open && panelPos ? createPortal(
+        <div
+          ref={panelRef}
+          className={`lov-panel is-floating${panelPos.up ? ' is-up' : ''}`}
+          style={{
+            left: panelPos.left,
+            width: panelPos.width,
+            top: panelPos.top,
+            bottom: panelPos.bottom,
+          }}
+        >
           {!isSearch ? (
             <div className="lov-panel-title">Choose an option</div>
           ) : (
@@ -288,7 +335,7 @@ export default function LovSelect({
               {appliedSearch ? 'Matching results' : 'Options'}
             </div>
           )}
-          <div className="lov-list" role="listbox" onScroll={handleScroll}>
+          <div className="lov-list" role="listbox" onScroll={handleScroll} style={{ maxHeight: panelPos.listMax }}>
             {options.map((opt) => (
               <button
                 key={opt.value}
@@ -312,7 +359,8 @@ export default function LovSelect({
             ) : null}
           </div>
           {error ? <div className="lov-error">{error}</div> : null}
-        </div>
+        </div>,
+        document.body,
       ) : null}
     </div>
   )
