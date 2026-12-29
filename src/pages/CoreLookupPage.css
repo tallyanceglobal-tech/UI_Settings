@@ -1,0 +1,58 @@
+.core-lookup-page .entity-header h1 {
+  text-transform: none;
+}
+
+.core-lookup-search-block {
+  margin-bottom: 0.35rem;
+}
+
+.core-lookup-search-label {
+  margin: 0 0 0.45rem;
+  font-size: 0.92rem;
+  font-weight: 600;
+  color: var(--ink);
+}
+
+.core-lookup-type-picker {
+  min-width: 16rem;
+  flex: 1 1 16rem;
+  max-width: 28rem;
+}
+
+.lookup-type-select {
+  min-height: 2.35rem;
+}
+
+.core-lookup-header-actions {
+  display: flex;
+  gap: 0.55rem;
+}
+
+.core-lookup-icon-btn {
+  display: grid;
+  place-items: center;
+  width: 2rem;
+  height: 2rem;
+  padding: 0;
+  border: 0;
+  border-radius: 0.4rem;
+  background: transparent;
+  color: var(--brand);
+  cursor: pointer;
+}
+
+.core-lookup-icon-btn:hover,
+.core-lookup-icon-btn:focus-visible {
+  background: var(--brand-soft);
+  outline: none;
+}
+
+.core-lookup-form .form-actions {
+  justify-content: flex-end;
+}
+
+.core-lookup-page .entity-grid input[type='checkbox'] {
+  width: 1.05rem;
+  height: 1.05rem;
+  accent-color: #2f9e6b;
+}

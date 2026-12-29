@@ -287,3 +287,88 @@ export async function fetchUiConfig({ entityId, entityName, skipAuth } = {}) {
   uiConfigRequests.set(cacheKey, request)
   return request
 }
+
+const lookupTypeRequests = new Map()
+const lookupValueRequests = new Map()
+
+export function clearLookupCache() {
+  lookupTypeRequests.clear()
+  lookupValueRequests.clear()
+}
+
+export async function fetchLookupTypes({ force = false, search = '' } = {}) {
+  const key = `types|${String(search || '')}`
+  if (force) lookupTypeRequests.delete(key)
+  if (lookupTypeRequests.has(key)) {
+    return lookupTypeRequests.get(key)
+  }
+
+  const params = new URLSearchParams()
+  params.set('page', '1')
+  params.set('size', '500')
+  if (search) params.set('search', String(search))
+  const request = (async () => {
+    return readJson(await apiFetch(`${apiRoot()}/lookup-types?${params.toString()}`))
+  })().catch((err) => {
+    if (lookupTypeRequests.get(key) === request) {
+      lookupTypeRequests.delete(key)
+    }
+    throw err
+  })
+
+  lookupTypeRequests.set(key, request)
+  return request
+}
+
+export async function fetchLookupValues(lookupType, { force = false, search = '' } = {}) {
+  const type = String(lookupType || '').trim()
+  if (!type) {
+    throw new Error('Lookup type is required.')
+  }
+  const key = `values|${type}|${String(search || '')}`
+  if (force) lookupValueRequests.delete(key)
+  if (lookupValueRequests.has(key)) {
+    return lookupValueRequests.get(key)
+  }
+
+  const params = new URLSearchParams()
+  params.set('lookupType', type)
+  params.set('page', '1')
+  params.set('size', '1000')
+  if (search) params.set('search', String(search))
+  const request = (async () => {
+    return readJson(await apiFetch(`${apiRoot()}/lookup-values?${params.toString()}`))
+  })().catch((err) => {
+    if (lookupValueRequests.get(key) === request) {
+      lookupValueRequests.delete(key)
+    }
+    throw err
+  })
+
+  lookupValueRequests.set(key, request)
+  return request
+}
+
+export async function createLookupValue(body) {
+  const saved = await readJson(
+    await apiFetch(`${apiRoot()}/lookup-values`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body),
+    }),
+  )
+  clearLookupCache()
+  return saved
+}
+
+export async function updateLookupValue(lookupValueId, body) {
+  const saved = await readJson(
+    await apiFetch(`${apiRoot()}/lookup-values/${encodeURIComponent(lookupValueId)}`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body),
+    }),
+  )
+  clearLookupCache()
+  return saved
+}

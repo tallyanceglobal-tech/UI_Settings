@@ -1,7 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react'
 import GenericDao from '../dao/GenericDao.js'
 import { loadSessionContext } from '../dao/sessionBootstrap.js'
-import { clearEntityRecordsCache, clearUiConfigCache } from '../api.js'
+import { clearEntityRecordsCache, clearLookupCache, clearUiConfigCache } from '../api.js'
 import { friendlyErrorMessage } from '../utils/friendlyError.js'
 import { STORAGE_KEY, clearSession, readSession, writeSession } from './authStorage.js'
 
@@ -70,6 +70,7 @@ export function AuthProvider({ children }) {
     GenericDao.clear()
     clearUiConfigCache()
     clearEntityRecordsCache()
+    clearLookupCache()
     writeSession(next)
     const stored = readSession() || next
     setContextReady(false)
@@ -82,6 +83,7 @@ export function AuthProvider({ children }) {
     GenericDao.clear()
     clearUiConfigCache()
     clearEntityRecordsCache()
+    clearLookupCache()
     clearSession()
     setSession(null)
     setContextReady(false)

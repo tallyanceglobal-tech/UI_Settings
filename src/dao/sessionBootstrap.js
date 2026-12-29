@@ -61,3 +61,13 @@ export function hasPermission(perName) {
   if (!perName) return true
   return permissionNames().has(String(perName).trim().toLowerCase())
 }
+
+export function isPermissionReadOnly(perName) {
+  if (!perName) return false
+  const expected = String(perName).trim().toLowerCase()
+  const access = GenericDao.get('access')
+  const match = (access?.permissions || []).find(
+    (row) => String(row?.perName || '').trim().toLowerCase() === expected,
+  )
+  return String(match?.readOnly || '').trim().toUpperCase() === 'Y'
+}

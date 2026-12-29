@@ -5,6 +5,8 @@ import GenericDao from '../dao/GenericDao.js'
 import { hasPermission } from '../dao/sessionBootstrap.js'
 import { navigateHash } from '../hooks/useHashRoute.js'
 import { childEntities } from '../utils/entityRelations.js'
+import { isCoreLookupMenu } from '../utils/coreLookup.js'
+import CoreLookupPage from './CoreLookupPage.jsx'
 import EntityListPage from './EntityListPage.jsx'
 import WorkspacePage from './WorkspacePage.jsx'
 import './SettingsCatalogPage.css'
@@ -82,6 +84,12 @@ export default function MenuItemPage({
       setLoading(false)
       return undefined
     }
+    if (isCoreLookupMenu(current)) {
+      setConfig(null)
+      setCatalog([])
+      setLoading(false)
+      return undefined
+    }
     let cancelled = false
     async function loadConfig() {
       setLoading(true)
@@ -113,6 +121,16 @@ export default function MenuItemPage({
 
   if (!hasPermission(item.perName)) {
     return <div className="state error">You do not have permission to open this option.</div>
+  }
+
+  if (isCoreLookupMenu(item)) {
+    return (
+      <CoreLookupPage
+        menuId={menuId}
+        lookupType={recordId}
+        perName={item.perName}
+      />
+    )
   }
 
   if (loading) {
