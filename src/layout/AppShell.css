@@ -216,7 +216,17 @@
 }
 
 .app-frame.is-workspace .app-content {
-  padding: 0.75rem;
+  padding: 0;
+}
+
+.app-frame.is-workspace .app-page {
+  max-width: none;
+  height: 100%;
+}
+
+/* Sub sidebar slot: sits right beside the main sidebar, full height, no gap (as in BITS) */
+.app-subnav-slot {
+  display: contents;
 }
 
 .app-page {
@@ -245,6 +255,6 @@
   }
 
   .app-frame.is-workspace .app-content {
-    padding: 0.5rem;
+    padding: 0;
   }
 }

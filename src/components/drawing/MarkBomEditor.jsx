@@ -199,9 +199,12 @@ export default function MarkBomEditor({
     }
   }, [entityKey, lineField, lineId, markRowId, isNew, config, line, reloadKey])
 
+  const onDirtyChangeRef = useRef(onDirtyChange)
+  onDirtyChangeRef.current = onDirtyChange
   useEffect(() => {
-    onDirtyChange?.(dirty)
-  }, [dirty, onDirtyChange])
+    onDirtyChangeRef.current?.(dirty)
+  }, [dirty])
+  useEffect(() => () => onDirtyChangeRef.current?.(false), [])
 
   useEffect(() => {
     if (!dirty) return undefined

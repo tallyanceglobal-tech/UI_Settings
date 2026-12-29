@@ -377,3 +377,192 @@
   justify-content: flex-end;
   gap: 0.5rem;
 }
+
+/* ---------- Sub sidebar (BITS secondary sidebar) ---------- */
+.subnav {
+  display: flex;
+  flex-direction: column;
+  background: var(--side-top);
+  color: #fff;
+  min-height: 0;
+  overflow-y: auto;
+  scrollbar-width: none;
+}
+
+.subnav::-webkit-scrollbar {
+  display: none;
+}
+
+.subnav.is-docked {
+  width: var(--subnav-w);
+  flex: 0 0 var(--subnav-w);
+  height: 100%;
+  z-index: 34;
+  box-shadow: 0 0 15px rgba(0, 0, 0, 0.2);
+  animation: subnav-in 0.25s ease-out both;
+}
+
+@keyframes subnav-in {
+  from {
+    transform: translateX(-16px);
+    opacity: 0;
+  }
+  to {
+    transform: none;
+    opacity: 1;
+  }
+}
+
+.subnav-header {
+  padding: 0.75rem 0.9rem 0.7rem;
+  border-bottom: 1px solid var(--side-line);
+  background: rgba(0, 0, 0, 0.2);
+}
+
+.subnav-back {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  margin: 0 0 0.55rem -0.35rem;
+  padding: 0.35rem 0.6rem;
+  border: 0;
+  border-radius: 4px;
+  background: none;
+  color: rgba(255, 255, 255, 0.8);
+  font: inherit;
+  font-size: 0.8rem;
+  cursor: pointer;
+  transition: background 0.2s ease, color 0.2s ease;
+}
+
+.subnav-back:hover {
+  background: rgba(255, 255, 255, 0.1);
+  color: #fff;
+}
+
+.subnav-header h2 {
+  position: relative;
+  margin: 0;
+  padding-left: 0.65rem;
+  font-family: var(--font-display);
+  font-size: 1rem;
+  font-weight: 500;
+  color: #fff;
+}
+
+.subnav-header h2::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 50%;
+  width: 3px;
+  height: 16px;
+  transform: translateY(-50%);
+  border-radius: 2px;
+  background: var(--side-accent);
+}
+
+.subnav-record {
+  margin: 0.3rem 0 0 0.65rem;
+  color: var(--side-muted);
+  font-size: 0.72rem;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.subnav-menu {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 0.6rem 0.3rem;
+}
+
+.subnav-link {
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+  width: 100%;
+  min-height: 38px;
+  padding: 0.5rem 0.9rem;
+  border: 0;
+  border-left: 3px solid transparent;
+  border-radius: 4px;
+  background: none;
+  color: rgba(255, 255, 255, 0.8);
+  font: inherit;
+  font-size: 0.82rem;
+  text-align: left;
+  cursor: pointer;
+  transition: background 0.2s ease, color 0.2s ease, transform 0.2s ease;
+}
+
+.subnav-link .nav-icon {
+  width: 15px;
+  height: 15px;
+  flex: none;
+  opacity: 0.8;
+}
+
+.subnav-link:hover {
+  background: rgba(255, 255, 255, 0.1);
+  color: #fff;
+  transform: translateX(3px);
+}
+
+.subnav-link.active {
+  background: rgba(59, 130, 246, 0.15);
+  border-left-color: var(--side-accent);
+  color: #fff;
+  font-weight: 500;
+}
+
+.subnav-link.active .nav-icon {
+  opacity: 1;
+}
+
+.subnav-link:focus-visible,
+.subnav-back:focus-visible {
+  outline: 2px solid var(--side-accent);
+  outline-offset: -2px;
+}
+
+/* Workspace without its own side menu (the menu is docked beside the main sidebar): no gaps */
+.workspace.has-subnav {
+  grid-template-columns: minmax(0, 1fr);
+  min-height: 100%;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+}
+
+@media (max-width: 900px) {
+  .subnav.is-docked {
+    width: 100%;
+    flex: 0 0 auto;
+    height: auto;
+    box-shadow: none;
+  }
+
+  .subnav-header {
+    display: none;
+  }
+
+  .subnav-menu {
+    flex-direction: row;
+    overflow-x: auto;
+    padding: 0.3rem;
+  }
+
+  .subnav-link {
+    width: auto;
+    flex: 0 0 auto;
+    white-space: nowrap;
+    border-left: 0;
+    border-bottom: 3px solid transparent;
+  }
+
+  .subnav-link.active {
+    border-bottom-color: var(--side-accent);
+  }
+}

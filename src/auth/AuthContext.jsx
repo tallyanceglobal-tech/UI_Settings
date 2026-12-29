@@ -3,7 +3,7 @@ import GenericDao from '../dao/GenericDao.js'
 import { loadSessionContext } from '../dao/sessionBootstrap.js'
 import { clearEntityRecordsCache, clearUiConfigCache } from '../api.js'
 import { friendlyErrorMessage } from '../utils/friendlyError.js'
-import { clearSession, readSession, writeSession } from './authStorage.js'
+import { STORAGE_KEY, clearSession, readSession, writeSession } from './authStorage.js'
 
 const AuthContext = createContext(null)
 
@@ -71,10 +71,11 @@ export function AuthProvider({ children }) {
     clearUiConfigCache()
     clearEntityRecordsCache()
     writeSession(next)
+    const stored = readSession() || next
     setContextReady(false)
     setContextError('')
-    setSession(next)
-    return next
+    setSession(stored)
+    return stored
   }, [])
 
   const logout = useCallback(() => {
@@ -85,6 +86,34 @@ export function AuthProvider({ children }) {
     setSession(null)
     setContextReady(false)
     setContextError('')
+  }, [])
+
+  // Sign out when the token expires while the app is open.
+  useEffect(() => {
+    const expiresAt = session?.expiresAt || readSession()?.expiresAt
+    if (!session?.access_token || !expiresAt) return undefined
+    const wait = Math.min(Math.max(expiresAt - Date.now(), 0), 2 ** 31 - 1)
+    const timer = setTimeout(() => logout(), wait)
+    return () => clearTimeout(timer)
+  }, [session, logout])
+
+  // Log in / log out in one tab applies to the other open tabs too.
+  useEffect(() => {
+    function onStorage(event) {
+      if (event.key !== STORAGE_KEY) return
+      const next = readSession()
+      if (!next) {
+        GenericDao.clear()
+        clearUiConfigCache()
+        clearEntityRecordsCache()
+        setSession(null)
+        setContextReady(false)
+        return
+      }
+      setSession((current) => (current?.access_token === next.access_token ? current : next))
+    }
+    window.addEventListener('storage', onStorage)
+    return () => window.removeEventListener('storage', onStorage)
   }, [])
 
   useEffect(() => {

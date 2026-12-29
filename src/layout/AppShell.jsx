@@ -7,6 +7,7 @@ import HomePage from '../pages/HomePage.jsx'
 import MenuItemPage from '../pages/MenuItemPage.jsx'
 import SettingsCatalogPage from '../pages/SettingsCatalogPage.jsx'
 import Sidebar from './Sidebar.jsx'
+import { SubnavSlotContext } from './subnavSlot.js'
 import {
   menuTypeLabel,
   roleLabel as readableRoleLabel,
@@ -66,6 +67,7 @@ export default function AppShell() {
   const catalog = GenericDao.get('menus') || { menus: [], settingGroups: [] }
   const [query, setQuery] = useState('')
   const [collapsed, setCollapsed] = useState(false)
+  const [subnavSlot, setSubnavSlot] = useState(null)
   const [settingsOpen, setSettingsOpen] = useState(() => isSettingsRoute(route))
   const [settingsGroup, setSettingsGroup] = useState(() =>
     route.view === 'settings-group' ? route.groupName : null,
@@ -174,6 +176,7 @@ export default function AppShell() {
         collapsed={collapsed}
         onToggle={() => setCollapsed((v) => !v)}
       />
+      {workspaceOpen ? <div className="app-subnav-slot" ref={setSubnavSlot} /> : null}
 
       <div className="app-main">
         <header className="app-topbar">
@@ -229,6 +232,7 @@ export default function AppShell() {
               ) : null}
 
               {contentRoute.view === 'menu' ? (
+                <SubnavSlotContext.Provider value={workspaceOpen ? subnavSlot : null}>
                 <MenuItemPage
                   menuId={contentRoute.menuId}
                   recordId={contentRoute.recordId}
@@ -238,6 +242,7 @@ export default function AppShell() {
                   childRecordId={contentRoute.childRecordId}
                   childIsNew={contentRoute.childIsNew}
                 />
+                </SubnavSlotContext.Provider>
               ) : null}
 
               {contentRoute.view === 'entity' ? (

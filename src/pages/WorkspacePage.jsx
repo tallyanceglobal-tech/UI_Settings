@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
+import { createPortal } from 'react-dom'
 import { entityApiKey, fetchEntityRecord, fetchEntityRecords } from '../api.js'
 import ActionMenu from '../components/ActionMenu.jsx'
 import DynamicEntityForm from '../components/DynamicEntityForm.jsx'
@@ -7,6 +8,8 @@ import RecordModal from '../components/RecordModal.jsx'
 import DrawingMarksList from '../components/drawing/DrawingMarksList.jsx'
 import MarkBomEditor from '../components/drawing/MarkBomEditor.jsx'
 import { useConfirm } from '../components/ConfirmDialog.jsx'
+import { moduleIcon } from '../components/NavIcons.jsx'
+import { useSubnavSlot } from '../layout/subnavSlot.js'
 import { parseAttributeJson } from '../plugins/calc/index.js'
 import { menuRecordPath, navigateHash } from '../hooks/useHashRoute.js'
 import {
@@ -74,6 +77,7 @@ export default function WorkspacePage({
   const [popupSlot, setPopupSlot] = useState(null)
   const [formDirty, setFormDirty] = useState(false)
   const [confirm, confirmDialog] = useConfirm()
+  const subnavSlot = useSubnavSlot()
 
   const listPath = `/menu/${menuId}`
   const headerPath = menuRecordPath(menuId, recordId)
@@ -267,8 +271,26 @@ export default function WorkspacePage({
     }))
   }
 
-  function openSection(nextSection) {
+  async function confirmLeave() {
+    if (!formDirty) return true
+    const ok = await confirm({
+      title: 'Leave without saving?',
+      message: 'You have unsaved changes on this page. They will be lost.',
+      confirmLabel: 'Leave',
+      danger: true,
+    })
+    if (ok) setFormDirty(false)
+    return ok
+  }
+
+  async function openSection(nextSection) {
+    if (!(await confirmLeave())) return
     navigateHash(nextSection === 'main' ? headerPath : sectionPath(nextSection))
+  }
+
+  async function backToList() {
+    if (!(await confirmLeave())) return
+    navigateHash(listPath)
   }
 
   async function goBack() {
@@ -348,27 +370,49 @@ export default function WorkspacePage({
   if (loading) return <div className="state">Loading {moduleLabel(config)}…</div>
   if (error && !record) return <div className="state error">{error}</div>
 
-  return (
-    <section className="workspace">
-      <aside className="workspace-nav" aria-label={`${moduleLabel(config)} sections`}>
+  const MainIcon = moduleIcon(`${config?.entityName || ''} ${moduleLabel(config)}`)
+  const subnav = (
+    <aside className={`subnav${subnavSlot ? ' is-docked' : ''}`} aria-label={`${moduleLabel(config)} sections`}>
+      <div className="subnav-header">
+        <button type="button" className="subnav-back" onClick={backToList}>
+          <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+            <path d="M19 12H5M12 19l-7-7 7-7" />
+          </svg>
+          <span>Back</span>
+        </button>
+        <h2>{moduleLabel(config)}</h2>
+        {titleBits.length ? <p className="subnav-record" title={heading}>{heading}</p> : null}
+      </div>
+      <nav className="subnav-menu">
         <button
           type="button"
-          className={`workspace-nav-item${!activeChild ? ' is-active' : ''}`}
+          className={`subnav-link${!activeChild ? ' active' : ''}`}
           onClick={() => openSection('main')}
         >
-          {moduleLabel(config)}
+          <MainIcon />
+          <span>{moduleLabel(config)}</span>
         </button>
-        {children.map((child) => (
-          <button
-            key={child.configEntityId}
-            type="button"
-            className={`workspace-nav-item${String(activeChild?.configEntityId) === String(child.configEntityId) ? ' is-active' : ''}`}
-            onClick={() => openSection(String(child.configEntityId))}
-          >
-            {sectionLabel(child)}
-          </button>
-        ))}
-      </aside>
+        {children.map((child) => {
+          const Icon = moduleIcon(`${child.entityName || ''} ${sectionLabel(child)}`)
+          return (
+            <button
+              key={child.configEntityId}
+              type="button"
+              className={`subnav-link${String(activeChild?.configEntityId) === String(child.configEntityId) ? ' active' : ''}`}
+              onClick={() => openSection(String(child.configEntityId))}
+            >
+              <Icon />
+              <span>{sectionLabel(child)}</span>
+            </button>
+          )
+        })}
+      </nav>
+    </aside>
+  )
+
+  return (
+    <section className={`workspace${subnavSlot ? ' has-subnav' : ''}`}>
+      {subnavSlot ? createPortal(subnav, subnavSlot) : subnav}
 
       <div className="workspace-main">
         <header className="workspace-header">
@@ -554,6 +598,7 @@ export default function WorkspacePage({
                 dockToolbar
                 toolbarTarget={headerSlot}
                 backLabel="Back"
+                onDirtyChange={setFormDirty}
                 onBack={() =>
                   navigateHash(
                     newWithoutLine

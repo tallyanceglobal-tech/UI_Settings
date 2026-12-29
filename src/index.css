@@ -34,13 +34,17 @@
   --brand-accent: #f08a24;
   --brand-accent-soft: #fff4e8;
 
-  /* Navigation */
-  --side-top: #ffffff;
-  --side-bottom: #ffffff;
-  --side-text: #2b3038;
-  --side-muted: #6b7280;
-  --side-hover: #f1f3f6;
-  --side-active: #eaf1fb;
+  /* Navigation: dark navy sidebars, same as BITS */
+  --side-top: #0a152f;
+  --side-bottom: #0a152f;
+  --side-text: rgba(255, 255, 255, 0.82);
+  --side-muted: rgba(255, 255, 255, 0.55);
+  --side-hover: rgba(255, 255, 255, 0.1);
+  --side-active: rgba(255, 255, 255, 0.15);
+  --side-line: rgba(255, 255, 255, 0.1);
+  --side-accent: #3b82f6;
+  --side-w-open: 180px;
+  --subnav-w: 200px;
 
   /* Status */
   --danger: #c4314b;
