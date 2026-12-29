@@ -806,3 +806,23 @@
   font-weight: 600;
   white-space: nowrap;
 }
+
+/* Mark No in the marks list: a link that opens the mark */
+.de-mark-link {
+  color: var(--brand);
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  cursor: pointer;
+}
+
+.de-mark-link:hover {
+  color: var(--brand-pressed);
+  text-decoration-thickness: 2px;
+}
+
+.de-mark-link:focus-visible {
+  outline: 2px solid var(--brand);
+  outline-offset: 2px;
+  border-radius: 2px;
+}

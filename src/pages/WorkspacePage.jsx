@@ -583,6 +583,7 @@ export default function WorkspacePage({
                 rows={rows}
                 loading={rowsLoading}
                 onOpen={(id) => navigateHash(sectionPath(String(activeChild.configEntityId), lineId, id))}
+                markHref={(id) => `#${sectionPath(String(activeChild.configEntityId), lineId, id)}`}
                 onChanged={() => setRowsVersion((v) => v + 1)}
               />
             ) : null}

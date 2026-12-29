@@ -12,7 +12,7 @@ import './DrawingEntry.css'
 const PAGE = 25
 
 /** One line per mark (not per BOM row), so a line with thousands of BOM rows stays readable. */
-export default function DrawingMarksList({ config, line, rows, loading, onNew, newLabel = '', onOpen, onChanged }) {
+export default function DrawingMarksList({ config, line, rows, loading, onNew, newLabel = '', onOpen, markHref, onChanged }) {
   const kind = uomKind(line?.uom || rows?.[0]?.uom)
   const spec = kindSpec(kind)
   const allowDelete = Boolean(parseAttributeJson(config?.attributeJson).allowDelete)
@@ -129,8 +129,20 @@ export default function DrawingMarksList({ config, line, rows, loading, onNew, n
             <tbody>
               {shown.map((mark) => (
                 <tr key={mark.mark} onClick={() => onOpen(mark.openId)} className="is-clickable">
-                  <td>
-                    <strong>{mark.mark}</strong>
+                  <td onClick={(event) => event.stopPropagation()}>
+                    <a
+                      href={markHref ? markHref(mark.openId) : '#'}
+                      className="de-mark-link"
+                      title={`Open mark ${mark.mark}`}
+                      onClick={(event) => {
+                        // Ctrl / Shift / middle click: let the browser open the mark in a new tab.
+                        if (markHref && (event.ctrlKey || event.metaKey || event.shiftKey || event.button === 1)) return
+                        event.preventDefault()
+                        onOpen(mark.openId)
+                      }}
+                    >
+                      {mark.mark}
+                    </a>
                   </td>
                   <td>{mark.drawingNo || '—'}</td>
                   <td>{mark.building || '—'}</td>
