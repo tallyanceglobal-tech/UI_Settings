@@ -1,6 +1,11 @@
 import { useEffect, useState } from 'react'
 import { LovSelect } from '../plugins/lov/index.js'
 import {
+  buildDependentLovApi,
+  dependencyState,
+  missingParentPrompt,
+} from '../utils/fieldDependency.js'
+import {
   isBooleanField,
   isDisabledField,
   isEmailField,
@@ -97,6 +102,8 @@ export default function DynamicField({
   variant = 'default',
   editing = false,
   readOnly = false,
+  formValues = {},
+  formFields = [],
 }) {
   const passwordField = isPasswordField(field)
   const [passwordVisible, setPasswordVisible] = useState(false)
@@ -120,6 +127,14 @@ export default function DynamicField({
     : inputTypeFor(field)
   const booleanField = isBooleanField(field)
   const maxLength = parseFieldSize(field.fieldSize).max || undefined
+  const dependency = dependencyState(field, formValues)
+  const lovApi = buildDependentLovApi(field.lovApi, field, formValues)
+  const waitingForParent = dependency.dependent && !dependency.ready
+  const lovPlaceholder = waitingForParent
+    ? missingParentPrompt(field, formFields, formValues)
+    : String(field.lovType || '').toLowerCase() === 'search'
+      ? `Search ${label}`
+      : `Select ${label}`
 
   const control = isLovDropdown(field) ? (
     <LovSelect
@@ -127,16 +142,14 @@ export default function DynamicField({
       name={field.javaName || id}
       value={value ?? ''}
       onChange={(next, option) => onChange(field.javaName, next, option)}
-      lovApi={field.lovApi}
+      lovApi={lovApi}
       lovKey={field.lovKey || 'lookupCode'}
       lovValue={field.lovValue || 'meaning'}
       mode={String(field.lovType || 'dropdown').toLowerCase()}
-      placeholder={
-        String(field.lovType || '').toLowerCase() === 'search'
-          ? `Search ${label}`
-          : `Select ${label}`
-      }
+      placeholder={lovPlaceholder}
       required={required}
+      disabled={waitingForParent}
+      autoSelectSingle={dependency.dependent}
     />
   ) : booleanField ? (
     <input

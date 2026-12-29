@@ -18,6 +18,7 @@ import {
   toBoolean,
   toDateInputValue,
 } from '../utils/fieldTypes.js'
+import { clearDependentValues } from '../utils/fieldDependency.js'
 import { friendlyFormError } from '../utils/friendlyError.js'
 import { validateForm } from '../utils/formValidation.js'
 import { moduleLabel } from '../utils/moduleLabel.js'
@@ -226,7 +227,10 @@ export default function DynamicEntityForm({
   function handleChange(javaName, next, option) {
     setDirty(true)
     setValues((prev) => {
-      const nextValues = { ...prev, [javaName]: next }
+      let nextValues = { ...prev, [javaName]: next }
+      if (String(prev[javaName] ?? '') !== String(next ?? '')) {
+        nextValues = clearDependentValues(nextValues, [...fieldsByName.values()], javaName)
+      }
       const fill = option !== undefined ? lovFillFor(fieldsByName.get(javaName)) : null
       if (fill) {
         for (const [target, source] of Object.entries(fill)) {
@@ -391,6 +395,8 @@ export default function DynamicEntityForm({
                   variant={isLogin ? 'login' : 'default'}
                   editing={editing}
                   readOnly={computedFields.has(field.javaName)}
+                  formValues={values}
+                  formFields={[...fieldsByName.values()]}
                 />
               ))}
           </div>

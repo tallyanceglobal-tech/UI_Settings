@@ -27,6 +27,7 @@ export default function LovSelect({
   required = false,
   disabled = false,
   className = '',
+  autoSelectSingle = false,
 }) {
   const pageSize = useMemo(() => resolvePageSize(lovApi, DEFAULT_PAGE_SIZE), [lovApi])
   const initialPage = useMemo(() => resolveInitialPage(lovApi, 1), [lovApi])
@@ -99,6 +100,44 @@ export default function LovSelect({
   }, [open])
 
   useEffect(() => {
+    bootstrappedRef.current = false
+    defaultLoadedRef.current = false
+    setOptions([])
+    setPage(0)
+    setTotalPages(1)
+    setSelectedLabel('')
+    setError('')
+    if (!lovApi || disabled) return undefined
+    if (!autoSelectSingle || value) return undefined
+    let cancelled = false
+    ;(async () => {
+      try {
+        const result = await fetchLovPage(lovApi, {
+          page: initialPage,
+          size: pageSize,
+          lovKey,
+          lovValue,
+        })
+        if (cancelled) return
+        defaultLoadedRef.current = true
+        setOptions(result.options)
+        setPage(result.page || initialPage)
+        setTotalPages(result.totalPages || 1)
+        if (result.options.length === 1) {
+          const only = result.options[0]
+          setSelectedLabel(only.label)
+          onChange?.(only.value, only)
+        }
+      } catch {
+        // open/search will retry
+      }
+    })()
+    return () => {
+      cancelled = true
+    }
+  }, [lovApi, disabled, autoSelectSingle])
+
+  useEffect(() => {
     if (!value || !lovApi || bootstrappedRef.current) return
     let cancelled = false
     ;(async () => {
@@ -130,7 +169,7 @@ export default function LovSelect({
   }, [value, lovApi, initialPage, pageSize, lovKey, lovValue, isSearch])
 
   async function loadPage(nextPage, { reset = false, searchTerm = '' } = {}) {
-    if (!lovApi || loadingRef.current) return
+    if (!lovApi || disabled || loadingRef.current) return
     if (!reset && nextPage > totalPages) return
 
     loadingRef.current = true
