@@ -320,6 +320,18 @@ export async function fetchLookupTypes({ force = false, search = '' } = {}) {
   return request
 }
 
+export async function createLookupType(body) {
+  const saved = await readJson(
+    await apiFetch(`${apiRoot()}/lookup-types`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body),
+    }),
+  )
+  clearLookupCache()
+  return saved
+}
+
 export async function fetchLookupValues(lookupType, { force = false, search = '' } = {}) {
   const type = String(lookupType || '').trim()
   if (!type) {

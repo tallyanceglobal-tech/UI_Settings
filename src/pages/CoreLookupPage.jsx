@@ -1,11 +1,11 @@
 import { useEffect, useMemo, useState } from 'react'
 import {
+  createLookupType,
   createLookupValue,
   fetchLookupTypes,
   fetchLookupValues,
   updateLookupValue,
 } from '../api.js'
-import LookupTypeSelect from '../components/LookupTypeSelect.jsx'
 import RecordModal from '../components/RecordModal.jsx'
 import { isPermissionReadOnly } from '../dao/sessionBootstrap.js'
 import { navigateHash } from '../hooks/useHashRoute.js'
@@ -108,15 +108,16 @@ export default function CoreLookupPage({ menuId, lookupType = null, perName = nu
   if (typeKey) {
     return <LookupValuesView menuId={menuId} lookupType={typeKey} canWrite={canWrite} />
   }
-  return <LookupTypesView menuId={menuId} />
+  return <LookupTypesView menuId={menuId} canWrite={canWrite} />
 }
 
-function LookupTypesView({ menuId }) {
+function LookupTypesView({ menuId, canWrite }) {
   const [types, setTypes] = useState([])
   const [search, setSearch] = useState('')
-  const [selectedType, setSelectedType] = useState('')
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
+  const [creating, setCreating] = useState(false)
+  const [reloadToken, setReloadToken] = useState(0)
 
   useEffect(() => {
     let cancelled = false
@@ -124,7 +125,7 @@ function LookupTypesView({ menuId }) {
       setLoading(true)
       setError('')
       try {
-        const data = await fetchLookupTypes()
+        const data = await fetchLookupTypes({ force: reloadToken > 0 })
         if (!cancelled) setTypes(Array.isArray(data?.data) ? data.data : [])
       } catch (err) {
         if (!cancelled) {
@@ -139,7 +140,7 @@ function LookupTypesView({ menuId }) {
     return () => {
       cancelled = true
     }
-  }, [])
+  }, [reloadToken])
 
   const query = search.trim().toLowerCase()
   const filtered = useMemo(() => {
@@ -160,6 +161,11 @@ function LookupTypesView({ menuId }) {
       <header className="entity-header">
         <div className="entity-header-row">
           <h1>Manage Lookups</h1>
+          {canWrite ? (
+            <button type="button" className="btn primary" onClick={() => setCreating(true)}>
+              Add Lookup Type
+            </button>
+          ) : null}
         </div>
       </header>
 
@@ -189,17 +195,6 @@ function LookupTypesView({ menuId }) {
                   <path d="M16 16.2 20 20.2" />
                 </svg>
               </button>
-            </div>
-            <div className="core-lookup-type-picker">
-              <LookupTypeSelect
-                types={types}
-                value={selectedType}
-                onChange={(next) => {
-                  setSelectedType(next)
-                  openType(next)
-                }}
-                placeholder="Lookup type dropdown"
-              />
             </div>
           </form>
         </div>
@@ -264,6 +259,17 @@ function LookupTypesView({ menuId }) {
           )
         ) : null}
       </div>
+
+      {creating ? (
+        <LookupTypeEditor
+          onClose={() => setCreating(false)}
+          onSaved={(created) => {
+            setCreating(false)
+            setReloadToken((value) => value + 1)
+            if (created?.lookupType) openType(created.lookupType)
+          }}
+        />
+      ) : null}
     </section>
   )
 }
@@ -493,7 +499,7 @@ function LookupValueEditor({ mode, lookupType, record, onClose, onSaved }) {
     : [...LANGUAGE_OPTIONS, { value: values.language, label: values.language }]
 
   return (
-    <RecordModal title={title} onClose={onClose} wide>
+    <RecordModal title={title} onClose={onClose} extraWide className="is-lookup-dialog">
       <form className="entity-form core-lookup-form" onSubmit={onSubmit}>
         <div className="fields-grid">
           <label className="field">
@@ -574,6 +580,88 @@ function LookupValueEditor({ mode, lookupType, record, onClose, onSaved }) {
               </label>
             )
           })}
+        </div>
+
+        {error ? <div className="state error entity-form-status">{error}</div> : null}
+
+        <div className="form-actions">
+          <button type="submit" className="btn primary" disabled={saving}>
+            {saving ? 'Saving…' : 'Save'}
+          </button>
+          <button type="button" className="btn ghost" onClick={onClose} disabled={saving}>
+            Cancel
+          </button>
+        </div>
+      </form>
+    </RecordModal>
+  )
+}
+
+function LookupTypeEditor({ onClose, onSaved }) {
+  const [values, setValues] = useState({ lookupType: '', lookupName: '', purpose: '' })
+  const [saving, setSaving] = useState(false)
+  const [error, setError] = useState('')
+
+  function updateField(name, value) {
+    setValues((current) => ({ ...current, [name]: value }))
+  }
+
+  async function onSubmit(event) {
+    event.preventDefault()
+    const lookupType = String(values.lookupType || '').trim()
+    if (!lookupType) {
+      setError('Lookup Type is required.')
+      return
+    }
+    setSaving(true)
+    setError('')
+    try {
+      const created = await createLookupType({
+        lookupType,
+        lookupName: String(values.lookupName || '').trim() || lookupType,
+        purpose: String(values.purpose || '').trim() || String(values.lookupName || '').trim() || lookupType,
+        language: 'US',
+      })
+      onSaved(created)
+    } catch (err) {
+      setError(friendlyErrorMessage(err, 'Unable to save the lookup type. Please try again.'))
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  return (
+    <RecordModal title="New Lookup Type" onClose={onClose} className="is-lookup-type-dialog">
+      <form className="entity-form core-lookup-form" onSubmit={onSubmit}>
+        <div className="fields-grid">
+          <label className="field">
+            <span className="field-label">Lookup Type<em>*</em></span>
+            <input
+              className="field-control"
+              value={values.lookupType}
+              onChange={(event) => updateField('lookupType', event.target.value)}
+              placeholder="Lookup Type"
+              required
+            />
+          </label>
+          <label className="field">
+            <span className="field-label">Lookup Name</span>
+            <input
+              className="field-control"
+              value={values.lookupName}
+              onChange={(event) => updateField('lookupName', event.target.value)}
+              placeholder="Lookup Name"
+            />
+          </label>
+          <label className="field">
+            <span className="field-label">Purpose</span>
+            <input
+              className="field-control"
+              value={values.purpose}
+              onChange={(event) => updateField('purpose', event.target.value)}
+              placeholder="Purpose"
+            />
+          </label>
         </div>
 
         {error ? <div className="state error entity-form-status">{error}</div> : null}

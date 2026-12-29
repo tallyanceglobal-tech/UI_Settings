@@ -1,8 +1,8 @@
-export default function RecordModal({ title, onClose, children, wide = false, extraWide = false, actionsRef = null }) {
+export default function RecordModal({ title, onClose, children, wide = false, extraWide = false, className = '', actionsRef = null }) {
   return (
     <div className="record-modal-backdrop" role="presentation" onMouseDown={onClose}>
       <div
-        className={`record-modal${wide ? ' is-wide' : ''}${extraWide ? ' is-extra-wide' : ''}`}
+        className={`record-modal${wide ? ' is-wide' : ''}${extraWide ? ' is-extra-wide' : ''}${className ? ` ${className}` : ''}`}
         role="dialog"
         aria-modal="true"
         aria-label={title}
