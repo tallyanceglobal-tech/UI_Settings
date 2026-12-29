@@ -290,7 +290,18 @@ export default function LovSelect({
       className={`lov-select ${isSearch ? 'lov-mode-search' : 'lov-mode-dropdown'} ${className}`}
       ref={rootRef}
     >
-      {isSearch ? (
+      {disabled ? (
+        <input
+          id={id}
+          name={name}
+          className="field-control is-computed"
+          value={displayLabel || value || ''}
+          placeholder={placeholder}
+          disabled
+          readOnly
+          tabIndex={-1}
+        />
+      ) : isSearch ? (
         <div className="lov-search-row">
           <div className="lov-search-trigger field-control">
             <input
@@ -299,7 +310,6 @@ export default function LovSelect({
               className="lov-search-input"
               value={search}
               placeholder={placeholder || 'Type, then click search or press Enter…'}
-              disabled={disabled}
               onFocus={handleSearchFocus}
               onChange={handleSearchChange}
               onKeyDown={handleSearchKeyDown}
@@ -315,7 +325,7 @@ export default function LovSelect({
             type="button"
             className="lov-search-btn"
             onClick={runSearch}
-            disabled={disabled || loading}
+            disabled={loading}
             title="Search"
             aria-label="Search"
           >
@@ -332,7 +342,6 @@ export default function LovSelect({
           name={name}
           className="lov-select-trigger field-control"
           onClick={handleDropdownOpen}
-          disabled={disabled}
           aria-haspopup="listbox"
           aria-expanded={open}
         >
