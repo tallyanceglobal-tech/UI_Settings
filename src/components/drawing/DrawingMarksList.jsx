@@ -3,8 +3,7 @@ import { bulkSaveEntityRecords, downloadFile, entityApiKey } from '../../api.js'
 import { uomKind } from '../../plugins/calc/drawingEntry.js'
 import { parseAttributeJson } from '../../plugins/calc/index.js'
 import { round } from '../../plugins/calc/numbers.js'
-import { kindSpec } from '../../plugins/drawing/kinds.js'
-import { FABRICATION, useDrawingLayout } from '../../plugins/drawing/layout.js'
+import { entityModule, useDrawingLayout, useDrawingSetup } from '../../plugins/drawing/layout.js'
 import { groupMarks } from '../../plugins/drawing/markModel.js'
 import { entityFields, sectionLabel } from '../../utils/entityRelations.js'
 import { friendlyFormError } from '../../utils/friendlyError.js'
@@ -14,10 +13,11 @@ const PAGE = 25
 
 /** One line per mark (not per BOM row), so a line with thousands of BOM rows stays readable. */
 export default function DrawingMarksList({ config, line, rows, loading, onNew, newLabel = '', onOpen, markHref, onChanged }) {
-  const kind = uomKind(line?.uom || rows?.[0]?.uom)
-  const spec = kindSpec(kind)
+  const setup = useDrawingSetup()
+  const uom = String(line?.uom || rows?.[0]?.uom || '').toUpperCase()
+  const kind = uomKind(uom, setup.uoms)
   const allowDelete = Boolean(parseAttributeJson(config?.attributeJson).allowDelete)
-  const layout = useDrawingLayout(FABRICATION, kind)
+  const layout = useDrawingLayout(entityModule(config), kind)
   const label = (key) => layout.header.find((f) => f.key === key)?.label || entityFields(config).find((f) => f.javaName === key)?.prompt || ''
   const title = sectionLabel(config)
   const [query, setQuery] = useState('')
@@ -77,7 +77,7 @@ export default function DrawingMarksList({ config, line, rows, loading, onNew, n
         <div>
           <span>{label('totalMarkedWgt')}</span>
           <strong>
-            {summary.total} <small>{spec.unit}</small>
+            {summary.total} <small>{uom}</small>
           </strong>
         </div>
       </div>

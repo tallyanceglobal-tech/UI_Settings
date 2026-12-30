@@ -3,8 +3,7 @@ import { bulkSaveEntityRecords, entityApiKey } from '../../api.js'
 import { uomKind } from '../../plugins/calc/drawingEntry.js'
 import { parseAttributeJson } from '../../plugins/calc/index.js'
 import { num, round } from '../../plugins/calc/numbers.js'
-import { kindSpec } from '../../plugins/drawing/kinds.js'
-import { useDrawingLayout } from '../../plugins/drawing/layout.js'
+import { useDrawingLayout, useDrawingSetup } from '../../plugins/drawing/layout.js'
 import { recordKey, sectionLabel } from '../../utils/entityRelations.js'
 import { friendlyFormError } from '../../utils/friendlyError.js'
 import { useConfirm } from '../ConfirmDialog.jsx'
@@ -21,7 +20,9 @@ function show(value) {
  * The columns are the module's drawing_entry_layout (header fields, then the entry columns).
  */
 export default function ModuleEntryList({ config, dataModule, line, rows, loading, onNew, newLabel = '', onOpen, entryHref, onChanged }) {
-  const kind = uomKind(line?.uom)
+  const setup = useDrawingSetup()
+  const uom = String(line?.uom || '').toUpperCase()
+  const kind = uomKind(uom, setup.uoms)
   const layout = useDrawingLayout(dataModule, kind)
   const allowDelete = Boolean(parseAttributeJson(config?.attributeJson).allowDelete)
   const title = sectionLabel(config)
@@ -91,7 +92,7 @@ export default function ModuleEntryList({ config, dataModule, line, rows, loadin
           <div>
             <span>{totalCol.label}</span>
             <strong>
-              {summary.total} <small>{kindSpec(kind).unit}</small>
+              {summary.total} <small>{uom}</small>
             </strong>
           </div>
         ) : null}

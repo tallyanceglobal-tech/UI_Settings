@@ -9,7 +9,7 @@ import DrawingMarksList from '../components/drawing/DrawingMarksList.jsx'
 import MarkBomEditor from '../components/drawing/MarkBomEditor.jsx'
 import ModuleEntryEditor from '../components/drawing/ModuleEntryEditor.jsx'
 import ModuleEntryList from '../components/drawing/ModuleEntryList.jsx'
-import { lineModule, moduleEntityFor } from '../plugins/drawing/layout.js'
+import { lineModule, moduleEntityFor, useDrawingSetup } from '../plugins/drawing/layout.js'
 import { useConfirm } from '../components/ConfirmDialog.jsx'
 import { moduleIcon } from '../components/NavIcons.jsx'
 import { useSubnavSlot } from '../layout/subnavSlot.js'
@@ -87,16 +87,18 @@ export default function WorkspacePage({
     () => scopeRows.find((row) => recordKey(row, scopeEntity) === String(lineId || '')) || null,
     [scopeRows, scopeEntity, lineId],
   )
-  // The line's Data Module decides the drawing entry, as in BITS: Fabrication uses the Mark + BOM entry,
-  // Erection / Alignment / Painting / Pre-Fabricated use their own entity (attribute_json layout MODULE_ENTRY).
-  const lineChosen = markBom && Boolean(lineId) && lineId !== 'new'
-  const lineModuleName = lineModule(selectedLine)
-  const lineModuleEntity = lineChosen && selectedLine ? moduleEntityFor(catalog, lineModuleName) : null
-  const lineReady = !lineChosen || Boolean(selectedLine) || scopeLoaded
-
   const popupMarkBom =
     Boolean(popup?.entity) &&
     String(parseAttributeJson(popup.entity.attributeJson).layout || '').toUpperCase() === 'MARK_BOM'
+  // UOM and Data Module lookups: a UOM's drawing kind / flag and the module names come from Core Lookup.
+  const drawingSetup = useDrawingSetup(markBom || popupMarkBom)
+
+  // The line's Data Module decides the drawing entry, as in BITS: a module with its own entity
+  // (attribute_json layout MODULE_ENTRY, e.g. Erection) opens that entry; any other line uses the Mark + BOM entry.
+  const lineChosen = markBom && Boolean(lineId) && lineId !== 'new'
+  const lineModuleName = lineModule(selectedLine)
+  const lineModuleEntity = lineChosen && selectedLine ? moduleEntityFor(catalog, lineModuleName) : null
+  const lineReady = (!lineChosen || Boolean(selectedLine) || scopeLoaded) && (!markBom || drawingSetup.ready)
   const popupLine = useMemo(() => {
     if (!popup?.lineConfig) return null
     return (
@@ -600,7 +602,9 @@ export default function WorkspacePage({
               <div className="state">Loading…</div>
             ) : null}
 
-            {lineModuleEntity && !childIsNew && !childRecordId ? (
+            {markBom && drawingSetup.error ? <div className="state error workspace-status">{drawingSetup.error}</div> : null}
+
+            {lineModuleEntity && lineReady && !childIsNew && !childRecordId ? (
               <ModuleEntryList
                 config={lineModuleEntity}
                 dataModule={lineModuleName}
@@ -625,7 +629,7 @@ export default function WorkspacePage({
               />
             ) : null}
 
-            {markEditorOpen && lineModuleEntity ? (
+            {markEditorOpen && lineReady && lineModuleEntity ? (
               <ModuleEntryEditor
                 key={`module-${lineModuleEntity.configEntityId}-${lineId}-${childIsNew ? 'new' : childRecordId}`}
                 config={lineModuleEntity}
@@ -646,7 +650,7 @@ export default function WorkspacePage({
               />
             ) : null}
 
-            {markEditorOpen && !newWithoutLine && !lineReady ? <div className="state">Loading…</div> : null}
+            {markEditorOpen && !lineReady ? <div className="state">Loading…</div> : null}
 
             {markEditorOpen && lineReady && !lineModuleEntity ? (
               <MarkBomEditor
@@ -749,7 +753,9 @@ export default function WorkspacePage({
           onClose={closePopup}
           actionsRef={popupMarkBom && popupMark ? setPopupSlot : null}
         >
-          {popupModuleEntity && popupMark ? (
+          {popupMarkBom && !drawingSetup.ready ? (
+            <div className="state">{drawingSetup.error || 'Loading…'}</div>
+          ) : popupModuleEntity && popupMark ? (
             <ModuleEntryEditor
               key={`popup-module-${popupModuleEntity.configEntityId}-${popup.lineId}-${popupMark}`}
               config={popupModuleEntity}

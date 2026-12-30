@@ -1,36 +1,29 @@
-import { entityApiKey, fetchEntityRecords, updateEntityRecord } from '../../api.js'
+import { entityApiKey, fetchEntityRecords, fetchLookupValues, updateEntityRecord } from '../../api.js'
 import { anyFilled, isBlank, num, round, sameNumber } from './numbers.js'
 
-const KIND_BY_UOM = {
-  MTR: 'METER',
-  RM: 'METER',
-  INM: 'INCH',
-  INCH: 'INCH',
-  SQM: 'SQM',
-  CUM: 'CUM',
-  NOS: 'EACH',
-  NO: 'EACH',
-  EA: 'EACH',
+// A UOM's drawing entry kind and BITS flag come from its UOM lookup row (Settings -> Core Lookup, type UOM):
+// attribute1 = kind (WEIGHT, METER, INCH, SQM, CUM, EACH), attribute2 = drawingentry_flag (MTR-Y, NOS-Y, ...).
+// A UOM without a kind uses the weight (MT) entry and saves no flag.
+/** Lookup values response -> Map of enabled rows by upper-case lookupCode. */
+export function lookupMap(response) {
+  const list = Array.isArray(response) ? response : Array.isArray(response?.data) ? response.data : []
+  return new Map(
+    list
+      .filter((row) => row?.lookupCode && String(row.enabledFlag ?? 'Y').toUpperCase() !== 'N')
+      .map((row) => [String(row.lookupCode).trim().toUpperCase(), row]),
+  )
 }
 
-const FLAG_BY_KIND = {
-  WEIGHT: null,
-  METER: 'MTR-Y',
-  INCH: 'INM-Y',
-  SQM: 'SQM-Y',
-  CUM: 'CUM-Y',
+function uomRow(uom, uoms) {
+  return uoms?.get?.(String(uom || '').toUpperCase().trim()) || null
 }
 
-/** BITS drawingentry_flag for a UOM: MT has none, EA is EACH-Y, NOS/NO is NOS-Y. */
-export function drawingFlag(uom) {
-  const code = String(uom || 'MT').toUpperCase().trim()
-  if (code === 'EA') return 'EACH-Y'
-  if (code === 'NOS' || code === 'NO') return 'NOS-Y'
-  return FLAG_BY_KIND[uomKind(code)] ?? null
+export function uomKind(uom, uoms) {
+  return String(uomRow(uom, uoms)?.attribute1 || '').toUpperCase().trim() || 'WEIGHT'
 }
 
-export function uomKind(uom) {
-  return KIND_BY_UOM[String(uom || 'MT').toUpperCase().trim()] || 'WEIGHT'
+export function drawingFlag(uom, uoms) {
+  return String(uomRow(uom, uoms)?.attribute2 || '').trim() || null
 }
 
 export function rowValues(values, kind) {
@@ -99,13 +92,14 @@ export const drawingEntry = {
   },
 
   async load(values, { config }) {
-    if (isBlank(values.lineId)) return { rows: [] }
+    const uoms = lookupMap(await fetchLookupValues('UOM'))
+    if (isBlank(values.lineId)) return { rows: [], uoms }
     const rows = await fetchEntityRecords(entityApiKey(config), {
       force: true,
       filterField: 'lineId',
       filterValue: values.lineId,
     })
-    return { rows: Array.isArray(rows) ? rows : [] }
+    return { rows: Array.isArray(rows) ? rows : [], uoms }
   },
 
   compute(values, { context, data, recordId }) {
@@ -116,7 +110,7 @@ export const drawingEntry = {
       patch.markNo = String(values.markNo).toUpperCase()
     }
     const merged = { ...values, ...patch }
-    const kind = uomKind(merged.uom)
+    const kind = uomKind(merged.uom, data?.uoms)
     const own = { ...merged, ...rowValues(merged, kind) }
     const siblings = markSiblings(data?.rows, merged, recordId)
     return { ...patch, ...rowValues(merged, kind), ...markTotals(own, siblings, kind, merged.markedQty) }
@@ -126,7 +120,7 @@ export const drawingEntry = {
     const savedId = idOf(saved) || String(recordId || '')
     const siblings = markSiblings(data?.rows, saved, savedId)
     if (!siblings.length) return
-    const kind = uomKind(saved.uom)
+    const kind = uomKind(saved.uom, data?.uoms)
     const shared = {
       markedQty: saved.markedQty,
       markWeight: saved.markWeight,

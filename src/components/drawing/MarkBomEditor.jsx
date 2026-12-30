@@ -12,8 +12,7 @@ import {
 import { drawingFlag, idOf, markKey, uomKind } from '../../plugins/calc/drawingEntry.js'
 import { isBlank, num, round } from '../../plugins/calc/numbers.js'
 import { exportTemplate, parseWorkbook } from '../../plugins/drawing/excel.js'
-import { kindSpec } from '../../plugins/drawing/kinds.js'
-import { FABRICATION, lineModule, useDrawingLayout } from '../../plugins/drawing/layout.js'
+import { entityModule, lineModule, useDrawingLayout, useDrawingSetup } from '../../plugins/drawing/layout.js'
 import {
   applySection,
   buildMergePayload,
@@ -103,7 +102,7 @@ export default function MarkBomEditor({
       (String(lineId || '') === currentLineId ? line : null),
     [lines, lineConfig, currentLineId, lineId, line],
   )
-  const [uom, setUom] = useState(String(line?.uom || 'MT').toUpperCase())
+  const [uom, setUom] = useState(String(line?.uom || '').toUpperCase())
   const [file, setFile] = useState({ existing: null, pending: null, removed: false })
   const [master, setMaster] = useState({ list: [], byCode: new Map() })
   const [masterError, setMasterError] = useState('')
@@ -122,10 +121,15 @@ export default function MarkBomEditor({
   const [reloadKey, setReloadKey] = useState(0)
   const [confirm, confirmDialog] = useConfirm()
 
-  const kind = uomKind(uom)
-  const spec = kindSpec(kind)
-  const layout = useDrawingLayout(FABRICATION, kind)
-  const flag = drawingFlag(uom)
+  // The UOM lookup row gives the kind (columns + formulas) and the BITS flag; the entity's attribute_json
+  // dataModule picks the drawing_entry_layout rows.
+  const setup = useDrawingSetup()
+  const uomsRef = useRef(setup.uoms)
+  uomsRef.current = setup.uoms
+  const kind = uomKind(uom, setup.uoms)
+  const ownModule = entityModule(config)
+  const layout = useDrawingLayout(ownModule, kind)
+  const flag = drawingFlag(uom, setup.uoms)
   const masterRef = useRef(master)
   masterRef.current = master
   const kindRef = useRef(kind)
@@ -138,7 +142,7 @@ export default function MarkBomEditor({
 
   useEffect(() => {
     if (!isNew) return
-    setUom(String(currentLine?.uom || 'MT').toUpperCase())
+    setUom(String(currentLine?.uom || '').toUpperCase())
   }, [currentLine, isNew])
 
   // A line of another data module (Erection, Alignment, Painting, Pre-Fabricated) has its own entry screen.
@@ -147,8 +151,8 @@ export default function MarkBomEditor({
   useEffect(() => {
     if (!isNew || !currentLine || !currentLineId) return
     const module = lineModule(currentLine)
-    if (module !== FABRICATION) onModuleLineRef.current?.(currentLineId, module)
-  }, [currentLine, currentLineId, isNew])
+    if (module && module !== ownModule) onModuleLineRef.current?.(currentLineId, module)
+  }, [currentLine, currentLineId, isNew, ownModule])
 
   // The line's UOM decides the columns and formulas; recalculate typed rows when it changes.
   useEffect(() => {
@@ -190,8 +194,8 @@ export default function MarkBomEditor({
         const markRows = sortRows(
           list.filter((row) => markKey(row.markNo) === mark && (row.drawingentryFlag || '') === (anchor.drawingentryFlag || '')),
         )
-        const rowUom = String(anchor.uom || line?.uom || 'MT').toUpperCase()
-        const rowKind = uomKind(rowUom)
+        const rowUom = String(anchor.uom || line?.uom || '').toUpperCase()
+        const rowKind = uomKind(rowUom, uomsRef.current)
         setUom(rowUom)
         setSavedRows(markRows)
         setHeader(headerFromDbRow(anchor))
@@ -228,7 +232,7 @@ export default function MarkBomEditor({
     return () => window.removeEventListener('beforeunload', warn)
   }, [dirty])
 
-  // Columns, labels, order and widths: drawing_entry_layout (FABRICATION, this UOM kind).
+  // Columns, labels, order and widths: drawing_entry_layout (this entity's data module, this UOM kind).
   const columns = useMemo(
     () => layout.rows.filter((col) => allowed.has(col.key) || (col.computed && fieldsByName.has(col.key))),
     [layout.rows, allowed, fieldsByName],
@@ -611,8 +615,8 @@ export default function MarkBomEditor({
         </button>
       </div>
       <div className="de-toolbar-group">
-        <span className="de-kind" title={`${spec.name} entry, from the selected line's UOM`}>
-          UOM {uom}
+        <span className="de-kind" title="Columns and formulas follow the selected line's UOM">
+          UOM {uom || '—'}
         </span>
         {imported ? (
           <span className="de-imported" role="status">

@@ -4,8 +4,7 @@ import { bulkSaveEntityRecords, deleteEntityRecord, entityApiKey, fetchEntityRec
 import { uomKind } from '../../plugins/calc/drawingEntry.js'
 import { moduleRowValues } from '../../plugins/calc/moduleEntry.js'
 import { isBlank, num, round } from '../../plugins/calc/numbers.js'
-import { kindSpec } from '../../plugins/drawing/kinds.js'
-import { useDrawingLayout } from '../../plugins/drawing/layout.js'
+import { entityDefaults, moduleName as lookupModuleName, useDrawingLayout, useDrawingSetup } from '../../plugins/drawing/layout.js'
 import { recordKey, sectionLabel } from '../../utils/entityRelations.js'
 import { friendlyFormError } from '../../utils/friendlyError.js'
 import { useConfirm } from '../ConfirmDialog.jsx'
@@ -29,11 +28,6 @@ function emptyRow(columns) {
     row[col.key] = ''
   })
   return row
-}
-
-function titleCase(module) {
-  const text = String(module || '').toLowerCase()
-  return text ? text.charAt(0).toUpperCase() + text.slice(1) : ''
 }
 
 function text(value) {
@@ -64,8 +58,10 @@ export default function ModuleEntryEditor({
 }) {
   const entityKey = entityApiKey(config)
   const isNew = !entryId
-  const uom = String(line?.uom || 'MT').toUpperCase()
-  const kind = uomKind(uom)
+  const setup = useDrawingSetup()
+  const uom = String(line?.uom || '').toUpperCase()
+  const kind = uomKind(uom, setup.uoms)
+  const moduleName = lookupModuleName(setup, dataModule)
   const layout = useDrawingLayout(dataModule, kind)
   const allowed = useMemo(() => writableFields(config), [config])
   const headerFields = useMemo(() => layout.header.filter((f) => allowed.has(f.key)), [layout.header, allowed])
@@ -232,18 +228,17 @@ export default function ModuleEntryEditor({
   }
 
   function payloads() {
-    const module = titleCase(dataModule)
+    // Constant values of this module's table (e.g. raNo 'RA.NO') come from its attribute_json "defaults".
     const base = {
+      ...entityDefaults(config),
       [lineField]: lineId,
       [orderField]: orderId,
       workOrder: order?.orderNumber ?? '',
       serviceDesc: line?.lineTypeDesc || line?.lineType || '',
       serviceDescription: line?.lineTypeDesc || line?.lineType || '',
-      dataModule: module,
-      serviceDescContinued: module,
-      raNo: 'RA.NO',
+      dataModule: moduleName,
+      serviceDescContinued: moduleName,
       uom,
-      paintingContinued: String(dataModule).toUpperCase() === 'PAINTING' ? 'painting' : undefined,
     }
     const headerValues = {}
     headerFields.forEach((field) => {
@@ -322,13 +317,12 @@ export default function ModuleEntryEditor({
     setFocusRequest({ row: 0, at: Date.now() })
   }
 
-  const moduleName = titleCase(dataModule)
   const toolbar = (
     <div className={`de-toolbar${dockToolbar ? ' is-docked' : ''}`} role="toolbar" aria-label={`${moduleName} entry actions`}>
       <div className="de-toolbar-group" />
       <div className="de-toolbar-group">
-        <span className="de-kind" title={`${moduleName} entry, ${kindSpec(kind).name} (from the line's UOM)`}>
-          {moduleName} · UOM {uom}
+        <span className="de-kind" title={`${moduleName} entry for UOM ${uom || '—'} (from the line)`}>
+          {moduleName} · UOM {uom || '—'}
         </span>
         <button type="button" className="btn primary" onClick={handleSave} disabled={saving || layout.loading || Boolean(layout.error)}>
           {saving ? 'Saving…' : isNew ? 'Save' : 'Save changes'}
