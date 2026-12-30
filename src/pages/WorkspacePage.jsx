@@ -7,6 +7,9 @@ import EntityRecordsGrid from '../components/EntityRecordsGrid.jsx'
 import RecordModal from '../components/RecordModal.jsx'
 import DrawingMarksList from '../components/drawing/DrawingMarksList.jsx'
 import MarkBomEditor from '../components/drawing/MarkBomEditor.jsx'
+import ModuleEntryEditor from '../components/drawing/ModuleEntryEditor.jsx'
+import ModuleEntryList from '../components/drawing/ModuleEntryList.jsx'
+import { lineModule, moduleEntityFor } from '../plugins/drawing/layout.js'
 import { useConfirm } from '../components/ConfirmDialog.jsx'
 import { moduleIcon } from '../components/NavIcons.jsx'
 import { useSubnavSlot } from '../layout/subnavSlot.js'
@@ -60,6 +63,7 @@ export default function WorkspacePage({
   const [rowsLoading, setRowsLoading] = useState(false)
   const [search, setSearch] = useState('')
   const [scopeRows, setScopeRows] = useState([])
+  const [scopeLoaded, setScopeLoaded] = useState(false)
   const [checkedId, setCheckedId] = useState('')
   const [popup, setPopup] = useState(null)
   const [popupRows, setPopupRows] = useState([])
@@ -78,6 +82,30 @@ export default function WorkspacePage({
   const [formDirty, setFormDirty] = useState(false)
   const [confirm, confirmDialog] = useConfirm()
   const subnavSlot = useSubnavSlot()
+
+  const selectedLine = useMemo(
+    () => scopeRows.find((row) => recordKey(row, scopeEntity) === String(lineId || '')) || null,
+    [scopeRows, scopeEntity, lineId],
+  )
+  // The line's Data Module decides the drawing entry, as in BITS: Fabrication uses the Mark + BOM entry,
+  // Erection / Alignment / Painting / Pre-Fabricated use their own entity (attribute_json layout MODULE_ENTRY).
+  const lineChosen = markBom && Boolean(lineId) && lineId !== 'new'
+  const lineModuleName = lineModule(selectedLine)
+  const lineModuleEntity = lineChosen && selectedLine ? moduleEntityFor(catalog, lineModuleName) : null
+  const lineReady = !lineChosen || Boolean(selectedLine) || scopeLoaded
+
+  const popupMarkBom =
+    Boolean(popup?.entity) &&
+    String(parseAttributeJson(popup.entity.attributeJson).layout || '').toUpperCase() === 'MARK_BOM'
+  const popupLine = useMemo(() => {
+    if (!popup?.lineConfig) return null
+    return (
+      rows.find((row) => recordKey(row, popup.lineConfig) === String(popup.lineId)) ||
+      (popupLineRecord && recordKey(popupLineRecord, popup.lineConfig) === String(popup.lineId) ? popupLineRecord : null)
+    )
+  }, [popup, rows, popupLineRecord])
+  const popupModuleName = lineModule(popupLine)
+  const popupModuleEntity = popupMarkBom && popupLine ? moduleEntityFor(catalog, popupModuleName) : null
 
   const listPath = `/menu/${menuId}`
   const headerPath = menuRecordPath(menuId, recordId)
@@ -115,9 +143,11 @@ export default function WorkspacePage({
   useEffect(() => {
     if (!scopeEntity || !recordId) {
       setScopeRows([])
+      setScopeLoaded(true)
       return undefined
     }
     let cancelled = false
+    setScopeLoaded(false)
     async function loadScope() {
       try {
         const data = await fetchEntityRecords(entityApiKey(scopeEntity), {
@@ -131,6 +161,8 @@ export default function WorkspacePage({
           setScopeRows([])
           setError(friendlyFormError(err, scopeEntity, 'Unable to load related records. Please try again.'))
         }
+      } finally {
+        if (!cancelled) setScopeLoaded(true)
       }
     }
     loadScope()
@@ -147,19 +179,20 @@ export default function WorkspacePage({
     const showingGrid = scopeEntity
       ? Boolean(lineId) && lineId !== 'new' && !childIsNew && !childRecordId
       : !lineId
-    if (!showingGrid) {
+    if (!showingGrid || !lineReady) {
       setRows([])
       return undefined
     }
+    const rowsEntity = lineModuleEntity || activeChild
     let cancelled = false
     async function loadRows() {
       setRowsLoading(true)
       try {
         const filterField = scopeEntity
-          ? linkFieldName(activeChild, scopeEntity)
-          : linkFieldName(activeChild, config)
+          ? linkFieldName(rowsEntity, scopeEntity)
+          : linkFieldName(rowsEntity, config)
         const filterValue = scopeEntity ? lineId : recordId
-        const data = await fetchEntityRecords(entityApiKey(activeChild), {
+        const data = await fetchEntityRecords(entityApiKey(rowsEntity), {
           force: true,
           filterField,
           filterValue,
@@ -178,7 +211,7 @@ export default function WorkspacePage({
     return () => {
       cancelled = true
     }
-  }, [activeChild, scopeEntity, recordId, lineId, childIsNew, childRecordId, config, rowsVersion])
+  }, [activeChild, scopeEntity, recordId, lineId, childIsNew, childRecordId, config, rowsVersion, lineModuleEntity, lineReady])
 
   useEffect(() => {
     if (!popup?.entity || !popup.lineId) {
@@ -186,11 +219,12 @@ export default function WorkspacePage({
       return undefined
     }
     let cancelled = false
+    const popupRowsEntity = popupModuleEntity || popup.entity
     async function loadPopupRows() {
       try {
-        const data = await fetchEntityRecords(entityApiKey(popup.entity), {
+        const data = await fetchEntityRecords(entityApiKey(popupRowsEntity), {
           force: true,
-          filterField: linkFieldName(popup.entity, popup.lineConfig),
+          filterField: linkFieldName(popupRowsEntity, popup.lineConfig),
           filterValue: popup.lineId,
         })
         if (!cancelled) setPopupRows(Array.isArray(data) ? data : [])
@@ -205,7 +239,7 @@ export default function WorkspacePage({
     return () => {
       cancelled = true
     }
-  }, [popup, popupVersion])
+  }, [popup, popupVersion, popupModuleEntity])
 
   // The line (with its UOM) for a popup opened from the line's own page, where the line list is not loaded.
   useEffect(() => {
@@ -226,10 +260,6 @@ export default function WorkspacePage({
       cancelled = true
     }
   }, [popup, rows])
-
-  const popupMarkBom =
-    Boolean(popup?.entity) &&
-    String(parseAttributeJson(popup.entity.attributeJson).layout || '').toUpperCase() === 'MARK_BOM'
 
   async function closePopup() {
     if (
@@ -353,19 +383,9 @@ export default function WorkspacePage({
     }
   }, [activeChild, scopeEntity, lineId, config, recordId])
 
-  const selectedLine = useMemo(
-    () => scopeRows.find((row) => recordKey(row, scopeEntity) === String(lineId || '')) || null,
-    [scopeRows, scopeEntity, lineId],
-  )
   const lineContext = useMemo(() => ({ parent: record }), [record])
   const drawingContext = useMemo(() => ({ parent: record, line: selectedLine }), [record, selectedLine])
-  const popupContext = useMemo(() => {
-    if (!popup?.lineConfig) return { parent: record }
-    const line =
-      rows.find((row) => recordKey(row, popup.lineConfig) === String(popup.lineId)) ||
-      (popupLineRecord && recordKey(popupLineRecord, popup.lineConfig) === String(popup.lineId) ? popupLineRecord : null)
-    return { parent: record, line }
-  }, [popup, rows, record, popupLineRecord])
+  const popupContext = useMemo(() => ({ parent: record, line: popupLine }), [record, popupLine])
 
   if (loading) return <div className="state">Loading {moduleLabel(config)}…</div>
   if (error && !record) return <div className="state error">{error}</div>
@@ -576,7 +596,24 @@ export default function WorkspacePage({
               </label>
             ) : null}
 
-            {markBom && lineId && !newWithoutLine && !childIsNew && !childRecordId ? (
+            {markBom && lineId && !newWithoutLine && !childIsNew && !childRecordId && !lineReady ? (
+              <div className="state">Loading…</div>
+            ) : null}
+
+            {lineModuleEntity && !childIsNew && !childRecordId ? (
+              <ModuleEntryList
+                config={lineModuleEntity}
+                dataModule={lineModuleName}
+                line={selectedLine}
+                rows={rows}
+                loading={rowsLoading}
+                onOpen={(id) => navigateHash(sectionPath(String(activeChild.configEntityId), lineId, id))}
+                entryHref={(id) => `#${sectionPath(String(activeChild.configEntityId), lineId, id)}`}
+                onChanged={() => setRowsVersion((v) => v + 1)}
+              />
+            ) : null}
+
+            {markBom && lineId && lineReady && !lineModuleEntity && !newWithoutLine && !childIsNew && !childRecordId ? (
               <DrawingMarksList
                 config={activeChild}
                 line={selectedLine}
@@ -588,7 +625,30 @@ export default function WorkspacePage({
               />
             ) : null}
 
-            {markEditorOpen ? (
+            {markEditorOpen && lineModuleEntity ? (
+              <ModuleEntryEditor
+                key={`module-${lineModuleEntity.configEntityId}-${lineId}-${childIsNew ? 'new' : childRecordId}`}
+                config={lineModuleEntity}
+                dataModule={lineModuleName}
+                order={record}
+                orderId={recordId}
+                line={selectedLine}
+                lineId={lineId}
+                lineField={linkFieldName(lineModuleEntity, scopeEntity)}
+                orderField={linkFieldName(lineModuleEntity, config)}
+                entryId={childIsNew ? '' : childRecordId}
+                dockToolbar
+                toolbarTarget={headerSlot}
+                backLabel="Back"
+                onDirtyChange={setFormDirty}
+                onBack={() => navigateHash(sectionPath(String(activeChild.configEntityId), lineId))}
+                onSaved={() => setRowsVersion((v) => v + 1)}
+              />
+            ) : null}
+
+            {markEditorOpen && !newWithoutLine && !lineReady ? <div className="state">Loading…</div> : null}
+
+            {markEditorOpen && lineReady && !lineModuleEntity ? (
               <MarkBomEditor
                 key={`${activeChild.configEntityId}-${lineId}-${childIsNew ? 'new' : childRecordId}`}
                 config={activeChild}
@@ -604,6 +664,11 @@ export default function WorkspacePage({
                 toolbarTarget={headerSlot}
                 backLabel="Back"
                 onDirtyChange={setFormDirty}
+                onModuleLine={(nextLineId, module) => {
+                  if (moduleEntityFor(catalog, module)) {
+                    navigateHash(sectionPath(String(activeChild.configEntityId), nextLineId, 'new'))
+                  }
+                }}
                 onBack={() =>
                   navigateHash(
                     newWithoutLine
@@ -684,7 +749,42 @@ export default function WorkspacePage({
           onClose={closePopup}
           actionsRef={popupMarkBom && popupMark ? setPopupSlot : null}
         >
-          {popupMarkBom && popupMark ? (
+          {popupModuleEntity && popupMark ? (
+            <ModuleEntryEditor
+              key={`popup-module-${popupModuleEntity.configEntityId}-${popup.lineId}-${popupMark}`}
+              config={popupModuleEntity}
+              dataModule={popupModuleName}
+              order={record}
+              orderId={recordId}
+              line={popupLine}
+              lineId={String(popup.lineId)}
+              lineField={linkFieldName(popupModuleEntity, popup.lineConfig)}
+              orderField={linkFieldName(popupModuleEntity, config)}
+              entryId={popupMark === 'new' ? '' : popupMark}
+              onDirtyChange={setPopupDirty}
+              dockToolbar
+              toolbarTarget={popupSlot}
+              onBack={() => {
+                setPopupMark(null)
+                setPopupDirty(false)
+              }}
+              onSaved={() => setPopupVersion((v) => v + 1)}
+            />
+          ) : popupModuleEntity ? (
+            <div className="workspace-popup-marks">
+              <ModuleEntryList
+                config={popupModuleEntity}
+                dataModule={popupModuleName}
+                line={popupLine}
+                rows={popupRows}
+                loading={false}
+                newLabel={`Add ${sectionLabel(popup.entity)}`}
+                onNew={() => setPopupMark('new')}
+                onOpen={(id) => setPopupMark(String(id))}
+                onChanged={() => setPopupVersion((v) => v + 1)}
+              />
+            </div>
+          ) : popupMarkBom && popupMark ? (
             <MarkBomEditor
               key={`popup-${popup.entity.configEntityId}-${popup.lineId}-${popupMark}`}
               config={popup.entity}

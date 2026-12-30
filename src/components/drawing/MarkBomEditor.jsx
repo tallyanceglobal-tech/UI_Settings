@@ -12,7 +12,8 @@ import {
 import { drawingFlag, idOf, markKey, uomKind } from '../../plugins/calc/drawingEntry.js'
 import { isBlank, num, round } from '../../plugins/calc/numbers.js'
 import { exportTemplate, parseWorkbook } from '../../plugins/drawing/excel.js'
-import { HEADER_FIELDS, fieldLabel, kindSpec } from '../../plugins/drawing/kinds.js'
+import { kindSpec } from '../../plugins/drawing/kinds.js'
+import { FABRICATION, lineModule, useDrawingLayout } from '../../plugins/drawing/layout.js'
 import {
   applySection,
   buildMergePayload,
@@ -81,6 +82,7 @@ export default function MarkBomEditor({
   onBack,
   onSaved,
   onDirtyChange,
+  onModuleLine,
   dockToolbar = false,
   toolbarTarget = null,
   backLabel = 'Back to list',
@@ -122,6 +124,7 @@ export default function MarkBomEditor({
 
   const kind = uomKind(uom)
   const spec = kindSpec(kind)
+  const layout = useDrawingLayout(FABRICATION, kind)
   const flag = drawingFlag(uom)
   const masterRef = useRef(master)
   masterRef.current = master
@@ -137,6 +140,15 @@ export default function MarkBomEditor({
     if (!isNew) return
     setUom(String(currentLine?.uom || 'MT').toUpperCase())
   }, [currentLine, isNew])
+
+  // A line of another data module (Erection, Alignment, Painting, Pre-Fabricated) has its own entry screen.
+  const onModuleLineRef = useRef(onModuleLine)
+  onModuleLineRef.current = onModuleLine
+  useEffect(() => {
+    if (!isNew || !currentLine || !currentLineId) return
+    const module = lineModule(currentLine)
+    if (module !== FABRICATION) onModuleLineRef.current?.(currentLineId, module)
+  }, [currentLine, currentLineId, isNew])
 
   // The line's UOM decides the columns and formulas; recalculate typed rows when it changes.
   useEffect(() => {
@@ -216,20 +228,14 @@ export default function MarkBomEditor({
     return () => window.removeEventListener('beforeunload', warn)
   }, [dirty])
 
+  // Columns, labels, order and widths: drawing_entry_layout (FABRICATION, this UOM kind).
   const columns = useMemo(
-    () =>
-      spec.bom
-        .filter((col) => allowed.has(col.key) || (col.computed && fieldsByName.has(col.key)))
-        .map((col) => ({ ...col, label: fieldLabel(col, kind, fieldsByName) })),
-    [spec, allowed, fieldsByName, kind],
+    () => layout.rows.filter((col) => allowed.has(col.key) || (col.computed && fieldsByName.has(col.key))),
+    [layout.rows, allowed, fieldsByName],
   )
   const headerFields = useMemo(
-    () =>
-      HEADER_FIELDS.filter((f) => allowed.has(f.key) || f.computed).map((f) => ({
-        ...f,
-        label: fieldLabel(f, kind, fieldsByName),
-      })),
-    [allowed, fieldsByName, kind],
+    () => layout.header.filter((f) => allowed.has(f.key) || f.computed),
+    [layout.header, allowed],
   )
   const editableHeader = headerFields.filter((f) => !f.computed)
 
@@ -399,7 +405,17 @@ export default function MarkBomEditor({
   async function saveRows() {
     const base = { [lineField]: currentLineId, [orderField]: orderId, uom }
     const fields = await fileFields()
-    const payload = buildSavePayload({ header, rows, kind, base, file: fields, allowed, flag })
+    const payload = buildSavePayload({
+      header,
+      rows,
+      kind,
+      base,
+      file: fields,
+      allowed,
+      flag,
+      columns,
+      headerKeys: editableHeader.map((f) => f.key),
+    })
     if (payload.create.length + payload.update.length > MAX_ROWS) {
       throw new Error(`Please save at most ${MAX_ROWS} rows in one mark.`)
     }
@@ -619,7 +635,7 @@ export default function MarkBomEditor({
     </div>
   )
 
-  if (loading) return <div className="state de-state">Loading mark…</div>
+  if (loading || layout.loading) return <div className="state de-state">Loading mark…</div>
 
   return (
     <div className="de">
@@ -636,6 +652,7 @@ export default function MarkBomEditor({
         </div>
       ) : null}
       {masterError ? <div className="state error de-status">{masterError}</div> : null}
+      {layout.error ? <div className="state error de-status">{layout.error}</div> : null}
 
       {currentFile ? (
         <div className={`de-pin${currentFile.pending ? ' is-pending' : ''}`} role="group" aria-label="Attached file">

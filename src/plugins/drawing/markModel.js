@@ -1,7 +1,7 @@
 // Pure helpers for the Mark + BOM drawing entry (no React), so they can be tested on their own.
 import { idOf, markKey, rowMeasure, rowValues } from '../calc/drawingEntry.js'
 import { isBlank, num, round } from '../calc/numbers.js'
-import { inputKeys, kindSpec } from './kinds.js'
+import { inputKeys, outputKeys } from './kinds.js'
 
 let seq = 0
 export function newRowKey() {
@@ -105,8 +105,8 @@ export function computeRow(row, kind) {
   return { ...row, ...rowValues(row, kind) }
 }
 
-export function isRowEmpty(row, kind) {
-  return inputKeys(kind).every((key) => isBlank(row[key]))
+export function isRowEmpty(row) {
+  return inputKeys().every((key) => isBlank(row[key]))
 }
 
 export function markTotals(rows, kind, markedQty) {
@@ -183,7 +183,10 @@ function stripEmpty(values) {
  * Bodies for the bulk save. Every row carries the mark header (as BITS stores it) and the mark totals.
  * allowed: Set of javaNames the form can write; other keys are left out.
  */
-export function buildSavePayload({ header, rows, kind, base, file, allowed, flag }) {
+/**
+ * columns: the BOM columns on screen (drawing_entry_layout ROW); headerKeys: the header fields on screen (HEADER).
+ */
+export function buildSavePayload({ header, rows, kind, base, file, allowed, flag, columns = [], headerKeys = [] }) {
   const totals = markTotals(rows, kind, header.markedQty)
   const shared = {
     ...base,
@@ -199,14 +202,18 @@ export function buildSavePayload({ header, rows, kind, base, file, allowed, flag
     drawingentryFlag: flag ?? '',
     ...(file || {}),
   }
+  headerKeys.forEach((key) => {
+    if (!(key in shared)) shared[key] = header[key]
+  })
+  const rowKeys = new Set([...columns.map((col) => col.key), ...outputKeys(kind)])
   const create = []
   const update = []
   rows.forEach((row) => {
     if (isRowEmpty(row, kind)) return
     const computed = computeRow(kind === 'WEIGHT' && isBlank(row.width) ? { ...row, width: '1000' } : row, kind)
     const body = { ...shared }
-    kindSpec(kind).bom.forEach((col) => {
-      body[col.key] = computed[col.key]
+    rowKeys.forEach((key) => {
+      body[key] = computed[key]
     })
     if (kind === 'WEIGHT') body.sessionWeight = computed.sessionWeight
     else body.totalItemWeight = totals.markWeight

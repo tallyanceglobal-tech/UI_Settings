@@ -251,9 +251,32 @@ export function saveBlob(blob, fileName) {
 }
 
 const uiConfigRequests = new Map()
+const drawingLayoutRequests = new Map()
 
 export function clearUiConfigCache() {
   uiConfigRequests.clear()
+  drawingLayoutRequests.clear()
+}
+
+/**
+ * Columns of a drawing entry screen from drawing_entry_layout, for a data module and UOM kind:
+ * [{ section: 'HEADER' | 'ROW', fieldName, label, inputType, seqNo, widthPx, requiredFlag, upperFlag, placeholder }].
+ */
+export function fetchDrawingLayout(dataModule, uomKind) {
+  const key = `${dataModule}|${uomKind || ''}`
+  if (!drawingLayoutRequests.has(key)) {
+    const params = new URLSearchParams({ dataModule })
+    if (uomKind) params.set('uomKind', uomKind)
+    const request = apiFetch(`${apiRoot()}/drawing-entry-layout?${params}`)
+      .then(readJson)
+      .then((body) => (Array.isArray(body) ? body : []))
+      .catch((err) => {
+        drawingLayoutRequests.delete(key)
+        throw err
+      })
+    drawingLayoutRequests.set(key, request)
+  }
+  return drawingLayoutRequests.get(key)
 }
 
 export async function fetchUiConfig({ entityId, entityName, skipAuth } = {}) {

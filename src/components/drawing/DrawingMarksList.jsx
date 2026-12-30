@@ -3,7 +3,8 @@ import { bulkSaveEntityRecords, downloadFile, entityApiKey } from '../../api.js'
 import { uomKind } from '../../plugins/calc/drawingEntry.js'
 import { parseAttributeJson } from '../../plugins/calc/index.js'
 import { round } from '../../plugins/calc/numbers.js'
-import { HEADER_FIELDS, fieldLabel, kindSpec } from '../../plugins/drawing/kinds.js'
+import { kindSpec } from '../../plugins/drawing/kinds.js'
+import { FABRICATION, useDrawingLayout } from '../../plugins/drawing/layout.js'
 import { groupMarks } from '../../plugins/drawing/markModel.js'
 import { entityFields, sectionLabel } from '../../utils/entityRelations.js'
 import { friendlyFormError } from '../../utils/friendlyError.js'
@@ -16,8 +17,8 @@ export default function DrawingMarksList({ config, line, rows, loading, onNew, n
   const kind = uomKind(line?.uom || rows?.[0]?.uom)
   const spec = kindSpec(kind)
   const allowDelete = Boolean(parseAttributeJson(config?.attributeJson).allowDelete)
-  const fieldsByName = useMemo(() => new Map(entityFields(config).map((f) => [f.javaName, f])), [config])
-  const label = (key) => fieldLabel(HEADER_FIELDS.find((f) => f.key === key) || { key, label: key }, kind, fieldsByName)
+  const layout = useDrawingLayout(FABRICATION, kind)
+  const label = (key) => layout.header.find((f) => f.key === key)?.label || entityFields(config).find((f) => f.javaName === key)?.prompt || ''
   const title = sectionLabel(config)
   const [query, setQuery] = useState('')
   const [page, setPage] = useState(1)
