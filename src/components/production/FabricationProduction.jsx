@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { SkeletonTable } from '../Skeleton.jsx'
 import { useConfirm } from '../ConfirmDialog.jsx'
 import { formatCell, productionApi } from '../../plugins/production/productionApi.js'
 import LineChips from './LineChips.jsx'
@@ -354,7 +355,9 @@ export default function FabricationProduction({ line, raLabel }) {
               {busy ? 'Loading…' : `Open selected (${selected.size})`}
             </button>
           </div>
-          {marks ? (
+          {busy ? (
+            <SkeletonTable cols={9} rows={4} label="Opening BOM" />
+          ) : marks ? (
             <ProductionGrid
               columns={marks.columns || []}
               rows={visibleMarks}
@@ -388,7 +391,7 @@ export default function FabricationProduction({ line, raLabel }) {
               empty="No marks in the drawing entry of this service."
             />
           ) : (
-            <div className="state">Loading marks…</div>
+            <SkeletonTable cols={8} label="Loading marks" />
           )}
         </>
       ) : (

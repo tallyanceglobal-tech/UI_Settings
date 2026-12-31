@@ -1,4 +1,5 @@
 import { useMemo, useRef, useState } from 'react'
+import { SkeletonTable } from '../Skeleton.jsx'
 import { useAuth } from '../../auth/AuthContext.jsx'
 import DynamicField from '../DynamicField.jsx'
 import { parseAttributeJson } from '../../plugins/calc/index.js'
@@ -389,7 +390,8 @@ export default function OrderStatusReport({ tab, onBack }) {
         </div>
       ) : null}
 
-      {data ? (
+      {busy ? <SkeletonTable cols={9} rows={6} label="Loading report" /> : null}
+      {data && !busy ? (
         <>
           <div className="entity-grid-scroll report-table-wrap">
             <table className="entity-grid prod-grid report-table">

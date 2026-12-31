@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
+import { SkeletonTable } from '../Skeleton.jsx'
 import { formatCell, productionApi } from '../../plugins/production/productionApi.js'
 import LineChips from './LineChips.jsx'
 import ProductionGrid from './ProductionGrid.jsx'
@@ -93,7 +94,7 @@ export default function StageProduction({ line, raLabel }) {
           empty={`Nothing is waiting for ${line.moduleName}. Marks arrive here after the previous stage moves them, or from its drawing entry.`}
         />
       ) : (
-        <div className="state">Loading…</div>
+        <SkeletonTable cols={8} label="Loading marks" />
       )}
       <div className="prod-submit">
         <RaNoField lineId={line.lineId} value={raNo} onChange={setRaNo} label={raLabel} version={raVersion} />

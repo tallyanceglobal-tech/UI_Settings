@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { SkeletonPage } from '../components/Skeleton.jsx'
 import { fetchUiConfig } from '../api.js'
 import DynamicEntityForm from '../components/DynamicEntityForm.jsx'
 import GenericDao from '../dao/GenericDao.js'
@@ -137,7 +138,7 @@ export default function MenuItemPage({
   }
 
   if (loading) {
-    return <div className="state">Loading {item.uiName}…</div>
+    return <SkeletonPage label={`Loading ${item.uiName}`} />
   }
 
   if (config && String(parseAttributeJson(config.attributeJson).layout || '').toUpperCase() === 'PRODUCTION') {

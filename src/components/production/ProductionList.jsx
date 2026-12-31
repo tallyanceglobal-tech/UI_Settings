@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { SkeletonTable } from '../Skeleton.jsx'
 import { useConfirm } from '../ConfirmDialog.jsx'
 import { formatCell, productionApi } from '../../plugins/production/productionApi.js'
 import FilterBar from './FilterBar.jsx'
@@ -68,6 +69,7 @@ export default function ProductionList({ fields, values, onChange }) {
       />
       {error ? <div className="state error">{error}</div> : null}
       {notice ? <div className="state prod-notice">{notice}</div> : null}
+      {busy && !data ? <SkeletonTable cols={9} label="Loading production" /> : null}
       {data ? (
         <div className="prod-panel">
           <LineChips line={data.line} />

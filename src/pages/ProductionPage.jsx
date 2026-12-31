@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { SkeletonTable } from '../components/Skeleton.jsx'
 import FabricationProduction from '../components/production/FabricationProduction.jsx'
 import FilterBar from '../components/production/FilterBar.jsx'
 import ProductionList from '../components/production/ProductionList.jsx'
@@ -93,6 +94,7 @@ export default function ProductionPage({ config }) {
             busy={busy}
           />
           {error ? <div className="state error">{error}</div> : null}
+          {busy ? <SkeletonTable cols={8} label="Loading service" /> : null}
           {line && line.productionType === 'FABRICATION' ? (
             <FabricationProduction key={`${line.lineId}-${searchVersion}`} line={line} raLabel={raLabel} />
           ) : null}
