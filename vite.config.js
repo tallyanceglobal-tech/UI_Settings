@@ -21,6 +21,9 @@ export default defineConfig(({ mode }) => {
 
   return {
     plugins: [react()],
+    build: {
+      chunkSizeWarningLimit: 1500,
+    },
     server: {
       port: Number(port),
       proxy: {

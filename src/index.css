@@ -33,6 +33,9 @@
   --brand-soft-2: #dce8f8;
   --brand-accent: #f08a24;
   --brand-accent-soft: #fff4e8;
+  --grid-head: #1f5bb5;
+  --grid-head-ink: #ffffff;
+  --grid-head-line: #194b96;
 
   /* Navigation: dark navy sidebars, same as BITS */
   --side-top: #0a152f;
