@@ -78,7 +78,7 @@ export function useDrawingLayout(dataModule, uomKind) {
         setState({
           key,
           header: columns.filter((col) => col.section === 'HEADER'),
-          rows: columns.filter((col) => col.section !== 'HEADER'),
+          rows: columns.filter((col) => col.section === 'ROW'),
           loading: false,
           error: columns.length
             ? ''

@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import { createPortal } from 'react-dom'
-import { entityApiKey, fetchEntityRecord, fetchEntityRecords } from '../api.js'
+import { entityApiKey, fetchEntityRecord, fetchEntityRecords, updateEntityRecord } from '../api.js'
 import ActionMenu from '../components/ActionMenu.jsx'
 import DynamicEntityForm from '../components/DynamicEntityForm.jsx'
 import EntityRecordsGrid from '../components/EntityRecordsGrid.jsx'
@@ -386,6 +386,18 @@ export default function WorkspacePage({
   }, [activeChild, scopeEntity, lineId, config, recordId])
 
   const lineContext = useMemo(() => ({ parent: record }), [record])
+
+  async function saveGridCell(row, id, field, value) {
+    setError('')
+    try {
+      await updateEntityRecord(entityApiKey(activeChild), id, { [field.javaName]: value === '' ? null : value })
+      setRows((current) =>
+        current.map((item) => (String(item.id) === String(id) ? { ...item, [field.javaName]: value } : item)),
+      )
+    } catch (err) {
+      setError(friendlyFormError(err, activeChild, `Unable to save ${field.prompt || 'the value'}. Please try again.`))
+    }
+  }
   const drawingContext = useMemo(() => ({ parent: record, line: selectedLine }), [record, selectedLine])
   const popupContext = useMemo(() => ({ parent: record, line: popupLine }), [record, popupLine])
 
@@ -501,6 +513,8 @@ export default function WorkspacePage({
                 onCheck={setCheckedId}
                 onAdd={() => navigateHash(sectionPath(String(activeChild.configEntityId), 'new'))}
                 onOpen={(id) => navigateHash(sectionPath(String(activeChild.configEntityId), id))}
+                rowValues={linePreset}
+                onCellChange={saveGridCell}
                 renderActions={
                   relatedForLines.length
                     ? (row, id) => <ActionMenu label="Actions" items={lineActions(activeChild, id)} />

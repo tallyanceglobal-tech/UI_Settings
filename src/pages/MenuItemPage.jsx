@@ -8,6 +8,8 @@ import { childEntities } from '../utils/entityRelations.js'
 import { isCoreLookupMenu } from '../utils/coreLookup.js'
 import CoreLookupPage from './CoreLookupPage.jsx'
 import EntityListPage from './EntityListPage.jsx'
+import ProductionPage from './ProductionPage.jsx'
+import { parseAttributeJson } from '../plugins/calc/index.js'
 import WorkspacePage from './WorkspacePage.jsx'
 import './SettingsCatalogPage.css'
 
@@ -135,6 +137,10 @@ export default function MenuItemPage({
 
   if (loading) {
     return <div className="state">Loading {item.uiName}…</div>
+  }
+
+  if (config && String(parseAttributeJson(config.attributeJson).layout || '').toUpperCase() === 'PRODUCTION') {
+    return <ProductionPage key={config.configEntityId} config={config} />
   }
 
   if (config) {

@@ -1,4 +1,6 @@
 import { parseAttributeJson } from '../plugins/calc/index.js'
+import { LovSelect } from '../plugins/lov/index.js'
+import { buildDependentLovApi, dependencyState } from '../utils/fieldDependency.js'
 import { isBooleanField, isDateField, isDisabledField, isPasswordField, toBoolean, toDateInputValue } from '../utils/fieldTypes.js'
 
 export function gridColumns(config, { firstTabOnly = false } = {}) {
@@ -37,6 +39,31 @@ export function formatGridValue(record, field) {
   if (isDateField(field)) return toDateInputValue(value)
   if (value == null || value === '') return ''
   return String(value)
+}
+
+export function isGridEditField(field) {
+  return Boolean(field?.lovApi) && Boolean(parseAttributeJson(field?.attributeJson).gridEdit)
+}
+
+function GridLovCell({ field, record, rowValues, onChange }) {
+  const values = { ...record, ...(rowValues || {}) }
+  const state = dependencyState(field, values)
+  const lovApi = buildDependentLovApi(field.lovApi, field, values)
+  return (
+    <LovSelect
+      id={`grid-${field.javaName}-${record?.id ?? ''}`}
+      name={field.javaName}
+      value={record?.[field.javaName] ?? ''}
+      onChange={(next) => onChange?.(next)}
+      lovApi={lovApi}
+      lovKey={field.lovKey || 'lookupCode'}
+      lovValue={field.lovValue || 'meaning'}
+      mode={String(field.lovType || 'dropdown').toLowerCase()}
+      placeholder={state.ready ? `Select ${field.prompt || ''}`.trim() : '—'}
+      disabled={!state.ready || !onChange}
+      className="entity-grid-lov"
+    />
+  )
 }
 
 function recordId(record, config) {
@@ -79,6 +106,8 @@ export default function EntityRecordsGrid({
   selectable = false,
   checkedId = '',
   onCheck,
+  rowValues = null,
+  onCellChange = null,
 }) {
   const columns = displayColumns(config, { firstTabOnly })
   const openField = linkField(columns)
@@ -164,6 +193,18 @@ export default function EntityRecordsGrid({
                       </td>
                     ) : null}
                     {columns.map((field) => {
+                      if (isGridEditField(field)) {
+                        return (
+                          <td key={field.configDetailsId || field.javaName} className="entity-grid-edit" onClick={(event) => event.stopPropagation()}>
+                            <GridLovCell
+                              field={field}
+                              record={record}
+                              rowValues={rowValues}
+                              onChange={onCellChange ? (next) => onCellChange(record, id, field, next) : null}
+                            />
+                          </td>
+                        )
+                      }
                       const text = formatGridValue(record, field)
                       const isLink = openField && field.javaName === openField.javaName && typeof onOpen === 'function'
                       return (
