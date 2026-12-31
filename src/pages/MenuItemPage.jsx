@@ -9,6 +9,7 @@ import { isCoreLookupMenu } from '../utils/coreLookup.js'
 import CoreLookupPage from './CoreLookupPage.jsx'
 import EntityListPage from './EntityListPage.jsx'
 import ProductionPage from './ProductionPage.jsx'
+import ReportsPage from './ReportsPage.jsx'
 import { parseAttributeJson } from '../plugins/calc/index.js'
 import WorkspacePage from './WorkspacePage.jsx'
 import './SettingsCatalogPage.css'
@@ -141,6 +142,10 @@ export default function MenuItemPage({
 
   if (config && String(parseAttributeJson(config.attributeJson).layout || '').toUpperCase() === 'PRODUCTION') {
     return <ProductionPage key={config.configEntityId} config={config} />
+  }
+
+  if (config && String(parseAttributeJson(config.attributeJson).layout || '').toUpperCase() === 'REPORTS') {
+    return <ReportsPage key={config.configEntityId} config={config} />
   }
 
   if (config) {

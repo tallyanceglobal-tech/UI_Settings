@@ -1,9 +1,10 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useConfirm } from '../ConfirmDialog.jsx'
 import { formatCell, productionApi } from '../../plugins/production/productionApi.js'
 import LineChips from './LineChips.jsx'
 import ProductionGrid from './ProductionGrid.jsx'
 import RaNoField from './RaNoField.jsx'
+import SectionPicker from './SectionPicker.jsx'
 
 function markId(row) {
   return `${row.drawingNo || ''}|${row.markNo || ''}`
@@ -14,8 +15,17 @@ function toMarkState(body) {
     key: markId(body.mark),
     mark: body.mark,
     qty: String(body.mark?.remainingQty ?? ''),
-    rows: (body.rows || []).map((row) => ({ entryId: row.entryId, original: row, values: {}, stages: {}, remarks: '' })),
+    rows: (body.rows || []).map((row) => ({ entryId: row.entryId, original: row, values: {}, computed: {}, stages: {}, remarks: '' })),
+    preview: null,
   }
+}
+
+function previewSignature(item) {
+  return JSON.stringify([item.qty, item.rows.map((row) => [row.entryId, row.values])])
+}
+
+function hasEdits(item) {
+  return item.rows.some((row) => Object.keys(row.values).length > 0)
 }
 
 function sameValue(left, right) {
@@ -40,6 +50,70 @@ export default function FabricationProduction({ line, raLabel }) {
   const [notice, setNotice] = useState('')
   const [raVersion, setRaVersion] = useState(0)
   const [confirm, confirmDialog] = useConfirm()
+  const [sections, setSections] = useState([])
+  const previewed = useRef(new Map())
+
+  useEffect(() => {
+    let cancelled = false
+    productionApi
+      .sections(line.lineId)
+      .then((body) => {
+        if (!cancelled) setSections(body?.data || [])
+      })
+      .catch(() => {
+        if (!cancelled) setSections([])
+      })
+    return () => {
+      cancelled = true
+    }
+  }, [line.lineId])
+
+  useEffect(() => {
+    const pending = open.filter((item) => previewed.current.get(item.key) !== previewSignature(item))
+    if (!pending.length) return undefined
+    const timer = setTimeout(() => {
+      pending.forEach(async (item) => {
+        const signature = previewSignature(item)
+        previewed.current.set(item.key, signature)
+        if (!hasEdits(item)) {
+          setOpen((current) =>
+            current.map((m) =>
+              m.key === item.key && previewSignature(m) === signature
+                ? { ...m, preview: null, rows: m.rows.map((r) => ({ ...r, computed: {} })) }
+                : m,
+            ),
+          )
+          return
+        }
+        try {
+          const result = await productionApi.preview({
+            lineId: line.lineId,
+            drawingNo: item.mark.drawingNo,
+            markNo: item.mark.markNo,
+            qty: item.qty,
+            rows: item.rows.map((row) => ({ entryId: row.entryId, values: row.values })),
+          })
+          const byId = new Map((result.rows || []).map((row) => [String(row.entryId), row]))
+          setOpen((current) =>
+            current.map((m) =>
+              m.key === item.key && previewSignature(m) === signature
+                ? {
+                    ...m,
+                    preview: { markWeight: result.markWeight, totalWeight: result.totalWeight },
+                    rows: m.rows.map((r) => ({ ...r, computed: byId.get(String(r.entryId)) || {} })),
+                  }
+                : m,
+            ),
+          )
+          setError('')
+        } catch (err) {
+          previewed.current.delete(item.key)
+          setError(err.message)
+        }
+      })
+    }, 350)
+    return () => clearTimeout(timer)
+  }, [open, line.lineId])
 
   const loadMarks = useCallback(async () => {
     try {
@@ -82,7 +156,10 @@ export default function FabricationProduction({ line, raLabel }) {
       const bodies = await Promise.all(picked.map((row) => productionApi.bom(line.lineId, row.drawingNo, row.markNo)))
       setColumns(bodies[0]?.columns || [])
       setStages(bodies[0]?.stages || [])
-      setOpen(bodies.map(toMarkState))
+      previewed.current = new Map()
+      const states = bodies.map(toMarkState)
+      states.forEach((state) => previewed.current.set(state.key, previewSignature(state)))
+      setOpen(states)
     } catch (err) {
       setError(err.message)
     } finally {
@@ -126,6 +203,7 @@ export default function FabricationProduction({ line, raLabel }) {
       updateMark(item.key, (current) => {
         const fresh = toMarkState(body)
         const kept = new Map(current.rows.map((r) => [r.entryId, r]))
+        previewed.current.delete(current.key)
         return {
           ...fresh,
           qty: current.qty,
@@ -177,6 +255,22 @@ export default function FabricationProduction({ line, raLabel }) {
     }
   }
 
+  function shown(row, field) {
+    return Object.prototype.hasOwnProperty.call(row.computed, field) ? row.computed[field] : row.original[field]
+  }
+
+  function pickSection(item, row, col, section) {
+    updateRow(item.key, row.entryId, (r) => {
+      const previousName = shown(r, 'sessionName')
+      const values = { ...r.values, [col.field]: section.code }
+      delete values.sessionName
+      delete values.sessionWeight
+      if (sameValue(section.code, r.original[col.field])) delete values[col.field]
+      const changed = previousName && !sameValue(previousName, section.name)
+      return { ...r, values, remarks: changed ? String(previousName) : r.remarks }
+    })
+  }
+
   function renderBomCell(item, row, col) {
     if (col.field === 'remarks') {
       return (
@@ -189,9 +283,33 @@ export default function FabricationProduction({ line, raLabel }) {
       )
     }
     const original = row.original[col.field]
-    if (!col.editable) return formatCell(original)
-    const current = Object.prototype.hasOwnProperty.call(row.values, col.field) ? row.values[col.field] : original ?? ''
+    if (!col.editable) {
+      const value = shown(row, col.field)
+      const changed = !sameValue(value, original)
+      return changed ? (
+        <span className="prod-cell-changed" title={`Was ${formatCell(original) || 'blank'}`}>
+          {formatCell(value)}
+        </span>
+      ) : (
+        formatCell(value)
+      )
+    }
+    const current = Object.prototype.hasOwnProperty.call(row.values, col.field)
+      ? row.values[col.field]
+      : shown(row, col.field) ?? ''
     const edited = !sameValue(current, original)
+    if (col.type === 'section' && sections.length) {
+      return (
+        <SectionPicker
+          value={current == null ? '' : String(current)}
+          sections={sections}
+          edited={edited}
+          label={col.label}
+          title={edited ? `Was ${formatCell(original) || 'blank'}` : undefined}
+          onPick={(section) => pickSection(item, row, col, section)}
+        />
+      )
+    }
     return (
       <input
         className={`prod-cell-input${edited ? ' is-edited' : ''}`}
@@ -285,6 +403,11 @@ export default function FabricationProduction({ line, raLabel }) {
                   <span>
                     {formatCell(item.mark.producedQty)} / {formatCell(item.mark.markedQty)} done
                   </span>
+                  {item.preview ? (
+                    <span className="prod-cell-changed">
+                      Mark weight {formatCell(item.mark.markWeight)} → {formatCell(item.preview.markWeight)}
+                    </span>
+                  ) : null}
                 </div>
                 <label className="prod-qty">
                   <span className="field-label">Qty now (max {formatCell(item.mark.remainingQty)})</span>

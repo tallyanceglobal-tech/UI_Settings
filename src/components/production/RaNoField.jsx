@@ -1,14 +1,14 @@
 import { useEffect, useId, useState } from 'react'
 import { productionApi } from '../../plugins/production/productionApi.js'
 
-export default function RaNoField({ lineId, value, onChange, label = 'RA No', version = 0 }) {
+export default function RaNoField({ lineId, value, onChange, label = 'RA No', version = 0, scope = 'ENTRY' }) {
   const listId = useId()
   const [options, setOptions] = useState([])
 
   useEffect(() => {
     let cancelled = false
     productionApi
-      .raNumbers(lineId)
+      .raNumbers(lineId, scope)
       .then((body) => {
         if (!cancelled) setOptions((body?.data || []).map((row) => row.raNo).filter(Boolean))
       })
@@ -18,7 +18,7 @@ export default function RaNoField({ lineId, value, onChange, label = 'RA No', ve
     return () => {
       cancelled = true
     }
-  }, [lineId, version])
+  }, [lineId, version, scope])
 
   return (
     <label className="prod-ra">
