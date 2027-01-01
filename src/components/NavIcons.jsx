@@ -183,6 +183,17 @@ export function IconQuote(props) {
   )
 }
 
+export function IconTruck(props) {
+  return (
+    <Svg {...props}>
+      <path d="M2.5 6.5h11v9h-11z" />
+      <path d="M13.5 9.5h4l3 3v3h-7" />
+      <circle cx="6.5" cy="17.5" r="1.8" />
+      <circle cx="16.5" cy="17.5" r="1.8" />
+    </Svg>
+  )
+}
+
 // Icons picked by name: the menu's ui_icon or name containing one of these words.
 const ICON_WORDS = [
   [/production|fabricat|manufactur/, IconFactory],
@@ -190,6 +201,7 @@ const ICON_WORDS = [
   [/report|analytic|insight/, IconChart],
   [/billing|invoice/, IconReceipt],
   [/ledger|account/, IconBook],
+  [/raw.?material|receipt|transfer/, IconTruck],
   [/inventory|stock|warehouse/, IconBox],
   [/estimat|calculat/, IconCalculator],
   [/quotation|quatation|quote/, IconQuote],

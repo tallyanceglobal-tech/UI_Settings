@@ -10,6 +10,7 @@ import { isCoreLookupMenu } from '../utils/coreLookup.js'
 import CoreLookupPage from './CoreLookupPage.jsx'
 import EntityListPage from './EntityListPage.jsx'
 import ProductionPage from './ProductionPage.jsx'
+import RawMaterialPage from './RawMaterialPage.jsx'
 import ReportsPage from './ReportsPage.jsx'
 import { parseAttributeJson } from '../plugins/calc/index.js'
 import WorkspacePage from './WorkspacePage.jsx'
@@ -143,6 +144,10 @@ export default function MenuItemPage({
 
   if (config && String(parseAttributeJson(config.attributeJson).layout || '').toUpperCase() === 'PRODUCTION') {
     return <ProductionPage key={config.configEntityId} config={config} />
+  }
+
+  if (config && String(parseAttributeJson(config.attributeJson).layout || '').toUpperCase() === 'RAW_MATERIAL') {
+    return <RawMaterialPage key={config.configEntityId} config={config} />
   }
 
   if (config && String(parseAttributeJson(config.attributeJson).layout || '').toUpperCase() === 'REPORTS') {

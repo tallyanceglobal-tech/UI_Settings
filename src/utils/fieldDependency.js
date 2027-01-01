@@ -5,10 +5,12 @@ export function parseDependentOn(dependentOn) {
     .map((part) => part.trim())
     .filter(Boolean)
     .map((part) => {
-      const [parent, queryParam] = part.split(':').map((item) => item.trim())
+      const optional = part.endsWith('?')
+      const [parent, queryParam] = part.replace(/\?$/, '').split(':').map((item) => item.trim())
       return {
         parent,
         queryParam: queryParam || parent,
+        optional,
       }
     })
     .filter((item) => item.parent)
@@ -24,7 +26,7 @@ export function dependencyState(field, values = {}) {
   for (const dep of deps) {
     const raw = values?.[dep.parent]
     if (raw == null || String(raw).trim() === '') {
-      missing.push(dep.parent)
+      if (!dep.optional) missing.push(dep.parent)
     } else {
       params[dep.queryParam] = String(raw).trim()
     }

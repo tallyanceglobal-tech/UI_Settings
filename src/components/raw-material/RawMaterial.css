@@ -1,0 +1,118 @@
+.rm-tabs {
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  padding: 0 0.5rem;
+}
+
+.rm-header {
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  align-items: end;
+}
+
+.rm-field {
+  margin: 0;
+  min-width: 0;
+}
+
+.rm-party {
+  display: flex;
+  align-items: stretch;
+  gap: 0.35rem;
+  min-width: 0;
+}
+
+.rm-party > :first-child {
+  flex: 1;
+  min-width: 0;
+}
+
+.btn.rm-icon-btn {
+  flex-shrink: 0;
+  width: var(--control-h, 2.25rem);
+  padding: 0;
+}
+
+.btn.rm-icon-btn.is-on {
+  border-color: var(--brand);
+  color: var(--brand);
+  background: var(--brand-soft, #eef4ff);
+}
+
+.rm-hint {
+  margin: 0;
+  padding: 0.25rem 0.1rem;
+}
+
+.rm-grid td {
+  vertical-align: middle;
+}
+
+.rm-grid .rm-input {
+  height: 2rem;
+  min-width: 90px;
+  padding: 0.2rem 0.45rem;
+}
+
+.rm-grid td.is-number .rm-input {
+  text-align: right;
+  min-width: 80px;
+}
+
+.rm-grid .rm-lov,
+.rm-grid .rm-picker {
+  display: block;
+  min-width: 140px;
+}
+
+.rm-grid .rm-picker .prod-section-btn {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.4rem;
+  min-height: 2rem;
+  min-width: 140px;
+  cursor: pointer;
+  text-align: left;
+}
+
+.rm-locked {
+  display: block;
+  min-width: 120px;
+  color: var(--ink);
+}
+
+.rm-locked em {
+  color: var(--muted, #6b7280);
+  font-style: normal;
+}
+
+.rm-req {
+  margin-left: 0.15rem;
+  color: #fde68a;
+  font-style: normal;
+}
+
+.rm-actions {
+  display: flex;
+  gap: 0.35rem;
+  flex-wrap: nowrap;
+}
+
+.rm-danger {
+  color: var(--danger);
+}
+
+.rm-danger:hover:not(:disabled) {
+  border-color: var(--danger);
+}
+
+.rm-grid tr.rm-editing td {
+  background: var(--brand-soft, #eef4ff);
+}
+
+.rm-icon-btn svg {
+  flex-shrink: 0;
+  width: 16px;
+  height: 16px;
+}
